@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/Cerothen/themis/shared/screentime"
 )
 
 type fixture struct {
@@ -66,8 +69,8 @@ func TestOfflineRepeatsThePlainWeek(t *testing.T) {
 	zone, _ := time.LoadLocation(f.Bundle.Device.Timezone)
 	at, _ := time.Parse(time.RFC3339, "2026-12-22T09:00:00-05:00")
 	c := &f.Bundle.Children[0]
-	fresh, later := At(c, at, zone, nil, nil), At(c, at.In(zone).AddDate(0, 0, 13*7), zone, nil, nil) // across the clock change
-	if !later.Stale || later.Mode != fresh.Mode || refDay(later.Ref) != "2027-03-23" || later.Start.In(zone).Format("15:04") != fresh.Start.In(zone).Format("15:04") {
+	fresh, later := At(c, at, zone, nil), At(c, at.In(zone).AddDate(0, 0, 13*7), zone, nil) // across the clock change
+	if !later.Stale || later.Mode != fresh.Mode || screentime.RefDay(later.Ref) != "2027-03-23" || later.Start.In(zone).Format("15:04") != fresh.Start.In(zone).Format("15:04") {
 		t.Errorf("%+v\n%+v", fresh, later)
 	}
 }
@@ -78,13 +81,13 @@ func TestNewTemporaryWindowReplacesTheOneBefore(t *testing.T) {
 	c := &Child{ID: "kid", Segments: []Segment{{Start: h(9), End: h(18), Mode: NoAccess, WindowRef: "temp/old"}}, Week: []Segment{day}}
 	local := []TempWindow{{ID: "new", ChildID: "kid", Mode: Unlimited, StartsAt: h(12), EndsAt: h(13)}}
 	for at, want := range map[int]string{11: "temp/old", 12: "temp/new", 13: day.WindowRef} {
-		if s := At(c, h(at), time.UTC, local, nil); s.Ref != want || s.Stale {
+		if s := At(c, h(at), time.UTC, local); s.Ref != want || s.Stale {
 			t.Errorf("%d: %+v, want %s", at, s, want)
 		}
 	}
 	// One started later elsewhere counts at once.
 	c.Segments = []Segment{{Start: h(12).Add(time.Minute), End: h(13), Mode: NoAccess, WindowRef: "temp/later"}}
-	if s := At(c, h(12).Add(2*time.Minute), time.UTC, local, nil); s.Ref != "temp/later" {
+	if s := At(c, h(12).Add(2*time.Minute), time.UTC, local); s.Ref != "temp/later" {
 		t.Errorf("%+v", s)
 	}
 }
@@ -92,6 +95,7 @@ func TestNewTemporaryWindowReplacesTheOneBefore(t *testing.T) {
 func now() time.Time { return time.Date(2026, 12, 22, 16, 0, 0, 0, time.UTC) }
 
 func child(settings map[string]any, seg Segment, soft ...Rule) *Bundle {
+	seg.WindowStart, seg.WindowEnd = now().Add(-time.Hour), now().Add(time.Hour)
 	seg.Start, seg.End, seg.WindowRef = now().Add(-time.Hour), now().Add(time.Hour), "s/w/2026-12-22"
 	return &Bundle{Children: []Child{{ID: "c", Settings: settings, Segments: []Segment{seg}, Software: soft}}}
 }
@@ -134,9 +138,9 @@ func TestVerdicts(t *testing.T) {
 	note := App{Keys: []string{"notepad.exe"}, System: true}
 	shell := App{Keys: []string{"explorer.exe"}, System: true, Essential: true}
 	limited := Segment{Mode: TimeLimited, LimitMinutes: 30}
-	spent := Entry{Kind: Used, Seconds: 1800, Ref: "s/w/2026-12-22"}
+	spent := Entry{Kind: Used, Seconds: 1800, Ref: "s/w/2026-12-22", At: now()}
 
-	p := decide(child(nil, limited), Account{}, nil, Entry{Kind: Used, Seconds: 600, Ref: "s/w/2026-12-22"})
+	p := decide(child(nil, limited), Account{}, nil, Entry{Kind: Used, Seconds: 600, Ref: "s/w/2026-12-22", At: now()})
 	if v := p.Verdict(game); v.Blocked() || !v.Counted || *p.Remaining != 1200 {
 		t.Error(v, *p.Remaining)
 	}
@@ -191,57 +195,100 @@ func TestVerdicts(t *testing.T) {
 }
 
 func TestBank(t *testing.T) {
-	s := &Slot{Ref: "r", Segment: Segment{Mode: TimeLimited, LimitMinutes: 1, AllowBank: true}}
-	es := []Entry{{Kind: Used, Seconds: 60, Ref: "r", Seq: 1}}
-	if n := BankToSpend(s, es, PlannedBank(s, es, nil, 90, 500), nil); n != 60 {
-		t.Error(n)
+	ref := "s/w/2026-12-22"
+	at := func(minutes int) time.Time { return now().Add(time.Duration(minutes) * time.Minute) }
+	used := func(n int64) Entry { return Entry{Seq: 1, Kind: Used, Seconds: n, Ref: ref, At: now()} }
+	out := func(n int64) Entry { return Entry{Seq: 2, Kind: Withdrawn, Seconds: n, Ref: ref, At: now()} }
+	b := child(nil, Segment{Mode: TimeLimited, LimitMinutes: 60, AllowBank: true})
+	for _, x := range []struct {
+		es                             []Entry
+		daily                          int
+		left, banked, free, added, put int64
+		offers                         bool
+	}{
+		{[]Entry{used(1800)}, 0, 1800, 0, 2400, 0, 0, false},
+		{[]Entry{used(3500)}, 0, 100, 0, 2400, 0, 0, true},
+		{[]Entry{used(1800), out(1200)}, 0, 3000, 1200, 1200, 1200, 1200, false},
+		{[]Entry{out(1200), used(3630)}, 0, 1170, 1170, 1200, 1200, 1170, false}, // half a minute of it is used
+		{[]Entry{used(1800), out(1200), {Seq: 3, Kind: Returned, Seconds: 1200, Ref: ref, At: now()}}, 0, 1800, 0, 2400, 0, 0, false},
+		{[]Entry{used(1800), out(1200)}, 40, 600, 600, 1200, 1200, 1200, false}, // the day's limit holds
+	} {
+		b.Children[0].Settings = map[string]any{"time.daily_limit_minutes": float64(x.daily)}
+		p := Decide(Input{Bundle: b, Child: &b.Children[0], Now: now(), Zone: time.UTC, Entries: x.es, Bank: Bank(x.es, 2400, 0)})
+		if got, want := [5]int64{*p.Remaining, p.Banked, p.Free, p.Added, p.Planned}, [5]int64{x.left, x.banked, x.free, x.added, x.put}; got != want || p.OffersBank() != x.offers {
+			t.Errorf("%+v: %v, want %v; offers %v", x, got, want, p.OffersBank())
+		}
 	}
-	es = append(es, Entry{Kind: BankSpent, Seconds: 60, Ref: "r", Seq: 2}, Entry{Kind: Used, Seconds: 20, Ref: "r", Seq: 3})
-	if n := UnusedDraw(s, es, nil); n != 40 {
-		t.Error(n)
+	// After two hours it is in the bank again, before the server notes that and after.
+	es := []Entry{out(600)}
+	back := append(es, Entry{Kind: Returned, Ref: "auto", Seconds: 600, At: at(120)})
+	for _, x := range []struct {
+		after    int
+		es       []Entry
+		bank     int64
+		put, all int64
+	}{{119, es, 0, 600, 0}, {121, es, 0, 0, 600}, {121, back, 600, 0, 600}} {
+		p := Decide(Input{Bundle: b, Child: &b.Children[0], Now: at(x.after), Zone: time.UTC, Entries: x.es, Bank: x.bank})
+		if p.Planned != x.put || p.Free != x.all {
+			t.Errorf("%+v: %d out, %d in the bank", x, p.Planned, p.Free)
+		}
 	}
-	if n := Bank(es, 100, 1); n != 40 {
-		t.Error(n)
-	}
-	zero := int64(0)
-	if BankToSpend(s, es[:1], 90, &zero) != 0 {
-		t.Error("the day's limit comes first")
+	// A server that doesn't know the kinds of entries can't take note of it.
+	b.Children[0].Segments[0].WindowStart = time.Time{}
+	if decide(b, Account{}, nil).UsesBank() {
+		t.Error("an old server")
 	}
 }
 
-func TestBankedTimeAddedToAWindowIsPartOfTheTimeLeft(t *testing.T) {
-	ref := "s/0/2026-01-05"
-	noon := time.Date(2026, 1, 5, 12, 0, 0, 0, time.UTC)
-	used := func(n int64) Entry { return Entry{Kind: Used, Seconds: n, Ref: ref, At: noon} }
-	drawn := func(n int64) Entry { return Entry{Kind: BankSpent, Seconds: n, Ref: ref, At: noon} }
-	for _, x := range []struct {
-		es                                []Entry
-		allowance, bank                   int64
-		daily                             int
-		total, banked, free, added, plan_ int64
-	}{
-		{[]Entry{used(1800)}, 0, 2400, 0, 1800, 0, 2400, 0, 0},
-		{[]Entry{used(1800)}, 1200, 2400, 0, 3000, 1200, 1200, 1200, 1200},
-		{[]Entry{used(3630), drawn(60)}, 1200, 2340, 0, 1170, 1170, 1200, 1200, 1140}, // half of the first minute is used
-		{[]Entry{used(3630), drawn(60)}, 60, 2340, 0, 30, 30, 2340, 60, 0},            // put back
-		{[]Entry{used(1800)}, 1200, 60, 0, 1860, 60, 0, 60, 60},                       // used on another device meanwhile
-		{[]Entry{used(1800)}, 1200, 2400, 70, 2400, 1200, 1200, 1200, 1200},           // the day's limit holds
-		{[]Entry{used(1800), {Kind: Earned, Seconds: 300, Ref: ref, At: noon}, drawn(300)}, 1200, 2400, 0, 3300, 1200, 1200, 1200, 1200},
-	} {
-		c := Child{ID: "c", Settings: map[string]any{"time.daily_limit_minutes": float64(x.daily)}, Earnings: map[string]EarningProfile{"e": {MaxMinutesPerWindow: 30}},
-			Segments: []Segment{{Start: noon.Add(-time.Hour), End: noon.Add(time.Hour), Mode: TimeLimited, LimitMinutes: 60, AllowBank: true, EarningAllowed: true, EarningID: "e", WindowRef: ref}}}
-		p := Decide(Input{Bundle: &Bundle{Children: []Child{c}}, Child: &c, Now: noon, Zone: time.UTC, Entries: x.es, Bank: x.bank, Allowance: func(string) int64 { return x.allowance }})
-		if got, want := [5]int64{*p.Total, p.Banked, p.Free, p.Added, p.Planned}, [5]int64{x.total, x.banked, x.free, x.added, x.plan_}; got != want {
-			t.Errorf("%+v: %v, want %v", x, got, want)
-		}
-		if p.UsedOfTotal != x.es[0].Seconds {
-			t.Errorf("%+v: used %v of it", x, p.UsedOfTotal)
-		}
+// How time counts is tested in shared/screentime; here, that the agent finds the windows.
+func TestAllUseCountsInTheWindow(t *testing.T) {
+	h := func(n float64) time.Time {
+		return time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC).Add(time.Duration(n * float64(time.Hour)))
 	}
-	// An iPhone measured ten minutes of banked time while the agent didn't run.
-	s := &Slot{Ref: ref, Segment: Segment{Mode: TimeLimited, LimitMinutes: 60, AllowBank: true}}
-	if n := BankToSpend(s, []Entry{used(4200)}, 1200, nil); n != 660 {
-		t.Error(n)
+	a := func(from, to float64) Segment {
+		return Segment{Start: h(from), End: h(to), WindowStart: h(8), WindowEnd: h(16), Mode: TimeLimited, LimitMinutes: 60, WindowRef: "a/0/2026-12-22"}
+	}
+	b := Segment{Start: h(11), End: h(13), WindowStart: h(11), WindowEnd: h(13), Mode: TimeLimited, LimitMinutes: 90, WindowRef: "b/0/2026-12-22"}
+	used := func(ref string, until float64, minutes int64) Entry {
+		return Entry{Kind: Used, Ref: ref, Seconds: minutes * 60, At: h(until)}
+	}
+	free := TempWindow{ID: "free", ChildID: "c", Mode: Unlimited, StartsAt: h(11), EndsAt: h(13)}
+	for name, x := range map[string]struct {
+		segments []Segment
+		local    []TempWindow
+		es       []Entry
+		at       float64
+		left     int64
+	}{
+		"your example":    {[]Segment{a(8, 11), b, a(13, 16)}, nil, []Entry{used("a/0/2026-12-22", 9, 40), used(b.WindowRef, 12, 10)}, 13, 10},
+		"used up":         {[]Segment{a(8, 11), b, a(13, 16)}, nil, []Entry{used("a/0/2026-12-22", 9, 40), used(b.WindowRef, 12, 50)}, 13, 0},
+		"without a limit": {[]Segment{a(8, 16)}, []TempWindow{free}, []Entry{used("a/0/2026-12-22", 9, 40), used("temp/free", 12, 10)}, 13, 10},
+	} {
+		c := Child{ID: "c", Segments: x.segments}
+		in := Input{Bundle: &Bundle{Children: []Child{c}}, Child: &c, Now: h(x.at), Zone: time.UTC, Entries: x.es, Local: x.local}
+		if p := Decide(in); *p.Remaining != x.left*60 {
+			t.Errorf("%s: %d s left", name, *p.Remaining)
+		}
+		// Offline for four weeks: the plain week, with the edges worked out for a server that doesn't tell.
+		c.Segments = nil
+		for _, s := range x.segments {
+			s.WindowStart, s.WindowEnd = time.Time{}, time.Time{}
+			c.Week = append(c.Week, s)
+		}
+		for i := range in.Entries {
+			in.Entries[i].At = in.Entries[i].At.AddDate(0, 0, 28)
+			in.Entries[i].Ref = strings.Replace(in.Entries[i].Ref, "2026-12-22", "2027-01-19", 1)
+		}
+		if len(in.Local) > 0 {
+			in.Local = []TempWindow{{ID: "free", ChildID: "c", Mode: Unlimited, StartsAt: h(11).AddDate(0, 0, 28), EndsAt: h(13).AddDate(0, 0, 28)}}
+			if in.Now = h(12).AddDate(0, 0, 28); !Decide(in).Counts() {
+				t.Error("time in a window without a limit has to be noted")
+			}
+		}
+		in.Now = h(x.at).AddDate(0, 0, 28)
+		if p := Decide(in); p.Remaining == nil || *p.Remaining != x.left*60 {
+			t.Errorf("%s, four weeks offline: %v %+v", name, p.Remaining, p.Slot)
+		}
 	}
 }
 
@@ -284,7 +331,7 @@ func TestGrantedTimeOutlastsItsWindow(t *testing.T) {
 		{-180, []Entry{used(10, -290, w), granted(-290), used(5, -180, w)}, "", 2700, false}, // the window's own time stays
 	} {
 		now := eight.Add(time.Duration(x.after) * time.Minute)
-		p := Decide(Input{Bundle: b, Child: &c, Now: now, Zone: time.UTC, WindowsOnly: x.windowsOnly, Entries: Lapse(&c, nil, x.es, now, time.UTC)})
+		p := Decide(Input{Bundle: b, Child: &c, Now: now, Zone: time.UTC, WindowsOnly: x.windowsOnly, Entries: x.es})
 		if p.Reason != x.reason || x.reason == "" && (p.Remaining == nil || *p.Remaining != x.left) {
 			t.Errorf("%+v: %q %v", x, p.Reason, p.Remaining)
 		}
@@ -302,7 +349,7 @@ func TestGrantedTimeGivesWayToTheNextWindow(t *testing.T) {
 		reason             string
 		left               int64
 	}{
-		{TimeLimited, 30, 0, 0, "", 1800}, // the window's own time
+		{TimeLimited, 30, 0, 0, "", 2400}, // the window's own time, then what is left of the granted
 		{TimeLimited, 30, 30, 35, "", 600},
 		{TimeLimited, 45, 45, 50, TimeUp, 0},
 		{Unlimited, 0, 120, 121, NoAccessNow, 0},
@@ -316,7 +363,7 @@ func TestGrantedTimeGivesWayToTheNextWindow(t *testing.T) {
 		if x.used > 0 {
 			es = append(es[:2:2], Entry{Kind: Used, Seconds: int64(x.used) * 60, Ref: late, At: at(min(x.after, 120))})
 		}
-		p := Decide(Input{Bundle: &Bundle{Children: []Child{c}}, Child: &c, Now: at(x.after), Zone: time.UTC, Entries: Lapse(&c, nil, es, at(x.after), time.UTC)})
+		p := Decide(Input{Bundle: &Bundle{Children: []Child{c}}, Child: &c, Now: at(x.after), Zone: time.UTC, Entries: es})
 		if p.Reason != x.reason || x.reason == "" && (p.Remaining == nil || *p.Remaining != x.left) {
 			t.Errorf("%+v: %q %v", x, p.Reason, p.Remaining)
 		}
@@ -444,24 +491,31 @@ func TestCredit(t *testing.T) {
 }
 
 func TestRevoke(t *testing.T) {
-	s := &Slot{Ref: "w", Segment: Segment{Mode: TimeLimited, LimitMinutes: 10, EarningAllowed: true}}
-	bankable, lost := &EarningProfile{MaxMinutesPerWindow: 30, Bankable: true}, &EarningProfile{MaxMinutesPerWindow: 30}
-	es := []Entry{{Seq: 1, Kind: Earned, Seconds: 90, Ref: "w"}}
-	if k, n := Revoke(s, bankable, 90, 40, es); k != Revoked || n != 40 {
+	b := child(nil, Segment{Mode: TimeLimited, LimitMinutes: 10, EarningAllowed: true, EarningID: "e"})
+	es := []Entry{{Seq: 1, Kind: Earned, Seconds: 90, Ref: "s/w/2026-12-22", At: now()}}
+	profile := func(bankable bool) *EarningProfile {
+		e := EarningProfile{MaxMinutesPerWindow: 30, Bankable: bankable}
+		b.Children[0].Earnings = map[string]EarningProfile{"e": e}
+		return &e
+	}
+	kept := profile(true)
+	p := Decide(Input{Bundle: b, Child: &b.Children[0], Now: now(), Zone: time.UTC, Entries: es, Bank: 40})
+	if k, n := p.Revoke(90); k != Revoked || n != 40 {
 		t.Errorf("more than the bank has: %s %d", k, n)
 	}
 	if n := Bank([]Entry{{Seq: 1, Kind: Revoked, Seconds: 90}}, 200, 0); n != 110 {
 		t.Errorf("bank %d", n)
 	}
-	if n := Earnable(s, bankable, append(es, Entry{Kind: Revoked, Ref: "w"})); n != 0 {
+	if n := Earnable(p.Slot, kept, append(es, Entry{Kind: Revoked, Ref: p.Slot.Ref})); n != 0 {
 		t.Errorf("earning goes on: %d", n)
 	}
-	if n := Earnable(s, bankable, append(es, Entry{Kind: Revoked, Ref: "other"})); n != 1710 {
+	if n := Earnable(p.Slot, kept, append(es, Entry{Kind: Revoked, Ref: "other"})); n != 1710 {
 		t.Errorf("another window's: %d", n)
 	}
-	es = append(es, Entry{Seq: 2, Kind: BankSpent, Seconds: 90, Ref: "w"})
-	k, n := Revoke(s, lost, 90, 0, es)
-	if r := Remaining(s, append(es, Entry{Kind: k, Seconds: n, Ref: "w"})); k != RevokedWindow || *r != 600 {
-		t.Errorf("window: %s %d, %d left", k, n, *r)
+	profile(false)
+	es = append(es, Entry{Seq: 2, Kind: BankSpent, Seconds: 90, Ref: p.Slot.Ref, At: now()})
+	k, n := decide(b, Account{}, nil, es...).Revoke(200)
+	if left := *decide(b, Account{}, nil, append(es, Entry{Kind: k, Seconds: n, Ref: p.Slot.Ref, At: now()})...).Remaining; k != RevokedWindow || n != 90 || left != 600 {
+		t.Errorf("window: %s %d, %d left", k, n, left)
 	}
 }

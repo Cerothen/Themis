@@ -153,8 +153,8 @@ fun MainActivity.HomePage() {
         BankLines(day)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (p.earning != null) Button(onClick = { startActivity(EarningActivity.intent(this@HomePage)) }) { Text(stringResource(R.string.earn_time)) }
-            if (!day.paused && TimeAccount.usesBank(p.slot)) {
-                if (day.bankSeconds > 0) Button(onClick = { go(Page.BANK) }) { Text(stringResource(R.string.use_bank)) }
+            if (!day.paused) {
+                if (p.usesBank && day.bankSeconds > 0) Button(onClick = { go(Page.BANK) }) { Text(stringResource(R.string.use_bank)) }
                 if (day.returnableSeconds > 0) OutlinedButton(onClick = { go(Page.BANK) }) { Text(stringResource(R.string.bank_return)) }
             }
             if (p.rules.flag("time.allow_requests", true)) OutlinedButton(onClick = { go(Page.ASK) }) { Text(stringResource(R.string.ask_time)) }
@@ -285,7 +285,7 @@ private fun MainActivity.BankLines(day: TodaySummary) {
     }
 }
 
-/** Choose how much banked time to use in this window, or put some back. It is drawn only as it is used. */
+/** Choose how much banked time to use in this window, or put some back. What isn't used for two hours goes back by itself. */
 @Composable
 fun MainActivity.BankPage() {
     PageHeader(stringResource(R.string.dock_bank)) { back() }
@@ -296,14 +296,15 @@ fun MainActivity.BankPage() {
     val day = p?.let { today(it) }
     if (child == null || slot == null || day == null) { Text(stringResource(R.string.nobody_signed_in)); return }
     BankLines(day)
-    if (p.paused || !TimeAccount.usesBank(slot)) { Text(stringResource(R.string.bank_not_now)); return }
+    if (p.paused) { Text(stringResource(R.string.bank_not_now)); return }
     fun change(seconds: Long) {
         app.enforcer.changeBank(child, slot.ref, seconds)
         AgentService.poke(this)
         go(Page.HOME)
     }
     Section(stringResource(R.string.use_bank)) {
-        if (day.bankSeconds <= 0) Text(stringResource(R.string.bank_empty))
+        if (!p.usesBank) Text(stringResource(R.string.bank_not_now))
+        else if (day.bankSeconds <= 0) Text(stringResource(R.string.bank_empty))
         else {
             BankSlider(day.bankSeconds, 0f, stringResource(R.string.use_it)) { change(it) }
             Text(stringResource(R.string.bank_hint))

@@ -835,6 +835,8 @@
       "earned": "Earned",
       "banked": "Saved to bank",
       "bank_spent": "Spent from bank",
+      "withdrawn": "Taken out of the bank",
+      "returned": "Put back in the bank",
       "granted": "Given",
       "expired": "Expired",
       "taken": "Taken away",

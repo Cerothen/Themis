@@ -27,14 +27,28 @@ Three limits can apply together, and the one that is used up first wins:
 
 The child is warned 10, 5 and 1 minutes before the end. On Android and Windows a small bar on top of every app also counts the last 5 minutes down and flashes in the last one. The child can move it out of the way. In the policy under Time, **Last minutes**, you choose when it appears and when it flashes, or turn it off.
 
+## Overlapping windows
+
+Only one window decides at a time, but time used counts in **every** window it falls in, from that window's start to its end. That also holds for windows of other policies and for temporary windows, even with *No limit*. Only a pause of the rules counts nothing.
+
+**Example:** Sam has 60 minutes between 08:00 and 16:00, and over it a window with 90 minutes between 11:00 and 13:00.
+
+| Sam used | Left at 13:00 |
+| --- | --- |
+| 40 minutes before 11:00 and 10 after | 10 minutes |
+| 40 minutes before 11:00 and 50 after | None: 90 are more than 60 |
+
 ## What is used first
+
+A **temporary window** you start comes before the schedule: until it ends only its own rules decide what is open. Within a window time is used in this order:
 
 | Order | Time | When it ends |
 | --- | --- | --- |
-| 1 | **Temporary window** you started | At the time you set. Until then only its own rules count |
-| 2 | **Window time** from the schedule | With the window |
-| 3 | **Extra time** you gave | When it is used up, or after 30 minutes without use. It can go on past the end of the window |
-| 4 | **Banked time** the child saved | With the window. What isn't used stays in the bank |
+| 1 | **Window time** from the schedule | With the window |
+| 2 | **Extra time** you gave | When it is used up, or after 30 minutes without use. It can go on past the end of the window |
+| 3 | **Banked time** the child took out | When it is used up. After 2 hours without use the rest goes back into the bank |
+
+Extra time is always whole: 30 minutes you give are 30 minutes to use, also when the window was already over its limit.
 
 ### Examples
 
@@ -43,7 +57,8 @@ Sam may use the tablet for 60 minutes between 16:00 and 19:00. Bedtime follows.
 - **Extra time past the end.** At 18:50 the hour is used up and you give 30 minutes. Sam can go on until about 19:20, then the tablet closes.
 - **Walking away.** You give 30 minutes. Sam plays for 20 and leaves. After half an hour the other 10 are gone.
 - **A new window begins.** Sam has 40 extra minutes left when an evening window with 30 minutes begins. Its 30 come off the extra time: Sam gets the 30 minutes of the window and then 10 extra. With only 20 extra minutes left, Sam just gets the 30 of the window.
-- **Saved time.** The hour is used up at 18:00 and Sam takes 20 minutes from the bank. They work until 19:00. What is left then stays in the bank.
+- **Saved time.** The hour is used up at 18:00 and Sam takes 20 minutes from the bank, uses 5 and leaves. The other 15 work in the next window with a time limit too, on any device. Two hours after the last use they are back in the bank.
+- **Saved time and overlapping windows.** Minutes from the bank count in the windows like all others. A window with 60 minutes in which Sam used 60, and 40 more from the bank, has none left of its own.
 
 To stop extra time early, start a temporary window with *No access*.
 
@@ -55,10 +70,10 @@ Time from learning games goes into the **bank**, and you can add time there as w
 
 ![Using banked time on the device](images/app-bank.webp)
 
-- It works in windows with **Banked time may be spent here**. [Changing the rules for a while](children.md#time) has the same choice, off unless you turn it on.
-- When 2 minutes or less are left, the child is asked how much to use. Nothing is taken without asking, and only what is used comes off.
-- Time the child adds counts as time left right away, with a piggy bank beside it. *In your bank* shows only what is still saved.
-- **Put time back** returns what isn't used yet to the bank. Time that was used can't go back.
+- The child can take time out in windows with **Banked time may be spent here**. [Changing the rules for a while](children.md#time) has the same choice, off unless you turn it on.
+- When 2 minutes or less are left, the child is asked how much to use. Nothing is taken without asking.
+- Time the child takes out counts as time left right away, with a piggy bank beside it. It works in every window with a time limit and on all their devices, but never during *No access*. *In your bank* shows only what is still saved.
+- **Put time back** returns what isn't used yet to the bank, at any time. Time that was used can't go back. What nobody uses for 2 hours goes back by itself.
 - A window can allow earning but not the bank: the child then saves for later.
 
 ## Giving and taking time

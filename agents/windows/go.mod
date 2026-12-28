@@ -3,6 +3,7 @@ module github.com/Cerothen/themis/agents/windows
 go 1.26.0
 
 require (
+	github.com/Cerothen/themis/shared/screentime v0.0.0
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/UserExistsError/conpty v0.1.4
 	github.com/coder/websocket v1.8.16
@@ -28,3 +29,5 @@ require (
 	golang.org/x/net v0.63.0 // indirect
 	tinygo.org/x/espradio v0.5.0 // indirect
 )
+
+replace github.com/Cerothen/themis/shared/screentime => ../../shared/screentime

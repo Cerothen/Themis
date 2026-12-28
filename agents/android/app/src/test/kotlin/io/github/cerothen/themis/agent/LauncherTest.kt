@@ -86,7 +86,7 @@ class LauncherTest {
         val now = Instant.now().truncatedTo(ChronoUnit.HOURS)
         val child = ChildRules("c", "Sam", settings = settings.associate { (k, v) -> k to if (v is Boolean) JsonPrimitive(v) else JsonPrimitive("$v") },
             software = listOf(Rule(Rule.ALLOW, entries = listOf("app.reader", "app.music")), Rule(Rule.DENY, entries = listOf("app.camera"))),
-            segments = listOf(Segment(now.minusSeconds(3600).toString(), now.plusSeconds(7200).toString(), mode, 90, earningAllowed = true, earningId = "e", allowBank = true, windowRef = "s/w/1", source = Source("p", "Week", "s", "Day"))),
+            segments = listOf(Segment(now.minusSeconds(3600).toString(), now.plusSeconds(7200).toString(), mode, 90, earningAllowed = true, earningId = "e", allowBank = true, windowRef = "s/w/1", windowStart = now.minusSeconds(3600).toString(), windowEnd = now.plusSeconds(7200).toString(), source = Source("p", "Week", "s", "Day"))),
             earnings = mapOf("e" to EarningProfile("e")), chores = listOf(Chore("d", "Feed the cat", 600)))
         return RulesBundle(revision = 1, generatedAt = Instant.now().toString(), device = BundleDevice("dev", loginMode = login, defaultChildId = "c"), children = listOf(child, child.copy(id = "c2", name = "Alex")))
     }

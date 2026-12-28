@@ -275,6 +275,7 @@ func (a *App) Serve(ctx context.Context) error {
 	}
 	go a.housekeeping(ctx)
 	go a.watchSilent(ctx)
+	go a.settleBanks(ctx)
 	go a.refreshLists(ctx)
 	if a.Deps.Updates != nil {
 		go a.Deps.Updates.Run(ctx)
@@ -381,6 +382,22 @@ func (a *App) watchSilent(ctx context.Context) {
 			if err := a.SweepSilent(ctx); err != nil {
 				slog.Warn("checking for silent tablets", "err", err)
 			}
+		}
+	}
+}
+
+// settleBanks returns withdrawn time that nobody uses to the bank, every minute.
+func (a *App) settleBanks(ctx context.Context) {
+	t := time.NewTicker(time.Minute)
+	defer t.Stop()
+	for {
+		if err := a.Deps.SettleBanks(ctx); err != nil && ctx.Err() == nil {
+			slog.Warn("returning banked time", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
 		}
 	}
 }

@@ -23,6 +23,7 @@ FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS server
 ARG VERSION=s0.0.0-dev
 ARG COMMIT=unknown
 WORKDIR /src/server
+COPY shared/screentime/ /src/shared/screentime/
 COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server/ ./

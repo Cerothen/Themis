@@ -366,7 +366,7 @@ func registerLinks(api huma.API, d *Deps) {
 				return nil, crud.Err(err)
 			}
 			rows, err := d.DB.QueryContext(ctx, `SELECT id, mode, limit_minutes, earning_allowed, allow_bank, starts_at, ends_at, device_id, created_by
-				FROM temp_window WHERE child_id = ? AND ends_at > ? ORDER BY starts_at`, in.ID, entity.Timestamp(d.Now()))
+				FROM temp_window WHERE child_id = ? AND ends_at > ? AND stopped = 0 ORDER BY starts_at`, in.ID, entity.Timestamp(d.Now()))
 			if err != nil {
 				return nil, err
 			}
@@ -421,7 +421,7 @@ func registerLinks(api huma.API, d *Deps) {
 			if err := d.mayChild(p, "children.time", in.ID); err != nil {
 				return nil, crud.Err(err)
 			}
-			if _, err := d.DB.ExecContext(ctx, `DELETE FROM temp_window WHERE id = ? AND child_id = ?`, in.Window, in.ID); err != nil {
+			if _, err := EndTemp(ctx, d.DB, in.Window, []string{in.ID}, d.Now()); err != nil {
 				return nil, err
 			}
 			d.Audit(ctx, "child.temp_window_ended", "child/"+in.ID, nil)

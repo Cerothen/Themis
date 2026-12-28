@@ -15,7 +15,7 @@ type Ending struct {
 }
 
 // Ends is when apps that follow the schedule get blocked, or nil when that is more than within
-// seconds away. Unlike Policy.Total it knows that a window can end before its time is used up, and that
+// seconds away. Unlike Policy.Remaining it knows that a window can end before its time is used up, and that
 // another may follow it.
 func Ends(in Input, within int64) *Ending {
 	p := Decide(in)
@@ -23,14 +23,6 @@ func Ends(in Input, within int64) *Ending {
 		return nil
 	}
 	in.Entries = slices.Clone(in.Entries)
-	add := func(kind string, seconds int64) {
-		in.Entries = append(in.Entries, Entry{ChildID: in.Child.ID, Kind: kind, Seconds: seconds, Ref: p.Slot.Ref, At: in.Now})
-	}
-	in.Allowance = nil
-	if p.Planned > 0 { // the banked time the child added counts as drawn already
-		add(BankSpent, p.Planned)
-		p = Decide(in)
-	}
 	var gone int64
 	// Each round goes to the next thing that ends.
 	for range 10 {
@@ -47,7 +39,7 @@ func Ends(in Input, within int64) *Ending {
 		}
 		gone += step
 		in.Now = in.Now.Add(time.Duration(step) * time.Second)
-		add(Used, step)
+		in.Entries = append(in.Entries, Entry{ChildID: in.Child.ID, Kind: Used, Seconds: step, Ref: p.Slot.Ref, At: in.Now})
 		p = Decide(in)
 		if p.Paused {
 			return nil

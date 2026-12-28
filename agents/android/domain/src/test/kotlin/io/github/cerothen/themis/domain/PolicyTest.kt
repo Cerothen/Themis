@@ -21,7 +21,7 @@ class PolicyTest {
     private fun at(h: Int, m: Int = 0, d: LocalDate = day): Instant = d.atTime(h, m).atZone(zone).toInstant()
 
     private fun seg(from: Int, to: Int, mode: Mode, limit: Int = 0, ref: String = "s/0/$day", bank: Boolean = false, earn: String = "", group: String = "") =
-        Segment(at(from).toString(), at(to % 24, 0, if (to == 24) day.plusDays(1) else day).toString(), mode, limit, earn.isNotEmpty(), earn, bank, softwareGroup = group, windowRef = ref)
+        Segment(at(from).toString(), at(to % 24, 0, if (to == 24) day.plusDays(1) else day).toString(), mode, limit, earn.isNotEmpty(), earn, bank, softwareGroup = group, windowRef = ref).let { if (bank) it.copy(windowStart = it.start, windowEnd = it.end) else it }
 
     private fun bundle(segments: List<Segment>, settings: Map<String, JsonElement> = emptyMap(), software: List<Rule> = emptyList(), earnings: List<EarningProfile> = emptyList(), groups: Map<String, List<String>> = emptyMap()) =
         RulesBundle(children = listOf(ChildRules("kid", "Sam", "3", settings = settings, software = software, segments = segments, earnings = earnings.associateBy { it.id }, windowGroups = groups)))
@@ -29,7 +29,7 @@ class PolicyTest {
     private fun entry(kind: LedgerKind, seconds: Long, ref: String? = "s/0/$day", seq: Long = 1, t: Instant = at(16)) = LedgerEntry(kind, seconds, ref, "kid", seq, t.toString())
 
     private fun policy(b: RulesBundle, now: Instant, entries: List<LedgerEntry> = emptyList(), used: Map<String, Long> = emptyMap(), child: String? = "kid", temp: List<LocalTempWindow> = emptyList(), paused: Boolean = false, bank: Long = 0) =
-        Policy(b, child, now, zone, entries, setOf("com.phone"), paused, used, temp, bank = bank, bankAllowance = { bank })
+        Policy(b, child, now, zone, entries, setOf("com.phone"), paused, used, temp, bank = bank)
 
     @Test
     fun limitedWindowCountsBlocksAndGrows() {
@@ -43,7 +43,7 @@ class PolicyTest {
         assertEquals(Verdict.Allow(false), p.verdict("com.phone"))
         assertEquals(600, policy(b, at(16), used + entry(LedgerKind.GRANTED, 600)).remainingSeconds)
         assertEquals(setOf(game), p.suspendSet(listOf(game, "com.phone")))
-        assertEquals(100, TimeAccount.overBy(p.slot!!, used + entry(LedgerKind.USED, 100)))
+        assertEquals(100, policy(b, at(16), used + entry(LedgerKind.USED, 100)).overBy)
     }
 
     @Test fun `parts of the system count and show only when a policy says so`() {
@@ -82,8 +82,8 @@ class PolicyTest {
         assertNull(policy(b, at(16), listOf(used(54))).ending(300))
         assertEquals(Policy.Ending(300, false), policy(b, at(16), listOf(used(55))).ending(300))
         // Banked time the child chose comes on top; what it can't reach doesn't.
-        assertNull(policy(b, at(16), listOf(used(55)), bank = 60).ending(300))
-        assertEquals(Policy.Ending(240, false), policy(b, at(16), listOf(used(57)), bank = 60).ending(300))
+        assertNull(policy(b, at(16), listOf(used(55), entry(LedgerKind.WITHDRAWN, 60))).ending(300))
+        assertEquals(Policy.Ending(240, false), policy(b, at(16), listOf(used(57), entry(LedgerKind.WITHDRAWN, 60))).ending(300))
         // The window ends before its time is used up.
         assertEquals(Policy.Ending(120, true), policy(b, at(19, 58)).ending(300))
         assertEquals(Policy.Ending(60, false), policy(b, at(19, 58), listOf(used(59))).ending(300))
@@ -152,7 +152,7 @@ class PolicyTest {
         val after = "extra/${seg(15, 20, Mode.TIME_LIMITED).windowRef}"
         fun e(kind: LedgerKind, minutes: Int, h: Int, m: Int, ref: String = after.removePrefix("extra/")) = LedgerEntry(kind, minutes * 60L, ref, "kid", 0, at(h, m).toString())
         fun check(h: Int, m: Int, entries: List<LedgerEntry>, bundle: RulesBundle = b, temp: List<LocalTempWindow> = emptyList()) =
-            policy(bundle, at(h, m), TimeAccount.lapse(entries, at(h, m)) { Timeline.grantWindow(bundle.children[0], it, at(h, m), zone, temp) }, temp = temp)
+            policy(bundle, at(h, m), entries.filter { it.time!! <= at(h, m) }, temp = temp)
         // 50 of the 60 minutes used: all of the granted time is left at 20:00.
         val early = listOf(e(LedgerKind.USED, 50, 19, 55), e(LedgerKind.GRANTED, 30, 19, 50))
         assertEquals(2400, check(19, 59, early).remainingSeconds)
@@ -160,7 +160,7 @@ class PolicyTest {
         assertEquals(null, p.blockReason)
         assertEquals(1800, p.remainingSeconds)
         assertTrue(p.slot!!.extra)
-        assertFalse(TimeAccount.usesBank(p.slot))
+        assertFalse(p.usesBank)
         assertEquals(BlockReason.NO_ACCESS, check(20, 25, early).blockReason, "30 minutes without use")
         // Used after the window, it lasts as long as it was granted for.
         val on = early + e(LedgerKind.USED, 20, 20, 20, after)
@@ -177,8 +177,8 @@ class PolicyTest {
         // The window's own time stays, also when the child comes back to it.
         val back = listOf(e(LedgerKind.USED, 10, 15, 10), e(LedgerKind.GRANTED, 30, 15, 10), e(LedgerKind.USED, 5, 17, 0))
         assertEquals(2700, check(17, 0, back).remainingSeconds)
-        // Banked time drawn and not used stays behind.
-        val drawn = listOf(e(LedgerKind.USED, 90, 19, 58), e(LedgerKind.GRANTED, 30, 18, 0), e(LedgerKind.BANK_SPENT, 1, 19, 58))
+        // Banked time doesn't open what is closed.
+        val drawn = listOf(e(LedgerKind.USED, 60, 19, 58), e(LedgerKind.GRANTED, 30, 18, 0), e(LedgerKind.WITHDRAWN, 1, 19, 58))
         assertEquals(60, check(19, 59, drawn).remainingSeconds)
         assertEquals(BlockReason.NO_ACCESS, check(20, 0, drawn).blockReason)
         assertEquals(BlockReason.NO_ACCESS, check(20, 1, early.take(1)).blockReason, "the window's own time ends with it")
@@ -189,12 +189,11 @@ class PolicyTest {
         val late = "late/0/$day"
         val forty = listOf(e(LedgerKind.USED, 60, 19, 50), e(LedgerKind.GRANTED, 40, 19, 50))
         fun next(limit: Int) = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60), seg(20, 22, Mode.TIME_LIMITED, limit, ref = late), seg(22, 24, Mode.NO_ACCESS, ref = "bed/0/$day")))
-        assertEquals(1800, check(20, 0, forty, next(30)).remainingSeconds)
+        assertEquals(2400, check(20, 0, forty, next(30)).remainingSeconds)
         val used = forty + e(LedgerKind.USED, 30, 20, 35, late)
         assertEquals(600, check(20, 35, used, next(30)).remainingSeconds)
-        assertTrue(check(20, 35, used, next(30)).slot!!.extra)
         assertEquals(BlockReason.TIME_UP, check(21, 5, used, next(30)).blockReason, "30 minutes without use")
-        assertEquals(BlockReason.TIME_UP, check(20, 46, used + e(LedgerKind.USED, 10, 20, 45, after), next(30)).blockReason)
+        assertEquals(BlockReason.TIME_UP, check(20, 46, used + e(LedgerKind.USED, 10, 20, 45, late), next(30)).blockReason)
         assertEquals(BlockReason.TIME_UP, check(20, 55, forty + e(LedgerKind.USED, 45, 20, 50, late), next(45)).blockReason, "less left than the new window has")
         // One without a limit takes its place altogether.
         val open = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60), seg(20, 21, Mode.UNLIMITED, ref = "free/0/$day"), seg(21, 24, Mode.NO_ACCESS, ref = "bed/0/$day")))
@@ -275,7 +274,7 @@ class PolicyTest {
         val full = e + entry(LedgerKind.USED, 600, "b/0/$day")
         val p = policy(b, at(13), full)
         assertEquals(BlockReason.DAILY_LIMIT, p.blockReason)
-        assertFalse(TimeAccount.shouldOfferBank(p.slot, full, 1000, p.dailyRemaining))
+        assertFalse(policy(b, at(13), full, bank = 1000).offersBank())
         assertEquals(300, policy(b, at(13), full + entry(LedgerKind.GRANTED, 300, "temp/x", t = at(12, 30))).dailyRemaining)
     }
 
@@ -316,45 +315,61 @@ class PolicyTest {
         assertEquals("temp/later", ref(12, 45, bundle(listOf(seg(12, 13, Mode.NO_ACCESS, ref = "temp/later").copy(start = at(12, 40).toString())))).ref)
     }
 
-    @Test
-    fun bankIsDrawnGraduallyAndReturned() {
-        val b = bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 10, bank = true)))
-        val slot = policy(b, at(16)).slot!!
-        val used = listOf(entry(LedgerKind.USED, 600))
-        assertTrue(TimeAccount.shouldOfferBank(slot, used, 500, null))
-        fun spend(e: List<LedgerEntry>) = TimeAccount.bankToSpend(slot, e, TimeAccount.planned(slot, e, null, allowance = 100, bank = 500), null)
-        assertEquals(60, spend(used))
-        val drawn = used + entry(LedgerKind.BANK_SPENT, 60) + entry(LedgerKind.USED, 60)
-        assertEquals(40, spend(drawn))
-        assertEquals(0, spend(drawn + entry(LedgerKind.BANK_SPENT, 40)))
-        assertEquals(40, TimeAccount.unusedDraw(slot, drawn + entry(LedgerKind.BANK_SPENT, 40), null))
-        assertFalse(TimeAccount.usesBank(policy(bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 10))), at(16)).slot))
-        // The server's balance already holds entries up to its seq.
-        assertEquals(130, TimeAccount.bank(listOf(entry(LedgerKind.EARNED, 500, seq = 1), entry(LedgerKind.EARNED, 60, seq = 2), entry(LedgerKind.BANK_SPENT, 30, seq = 3)), 100, 1))
-        assertEquals(0, TimeAccount.bank(listOf(entry(LedgerKind.BANK_SPENT, 900, seq = 9)), 100, 1))
-    }
+    /** What is in the bank before [entries]. */
+    private fun bankPolicy(entries: List<LedgerEntry>, now: Instant = at(16), daily: Int = 0, before: Long = 2400) =
+        policy(bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60, bank = true)), mapOf("time.daily_limit_minutes" to JsonPrimitive(daily))), now, entries, bank = TimeAccount.bank(entries, before, 0))
 
     @Test
-    fun bankedTimeAddedToAWindowIsPartOfTheTimeLeft() {
-        val e = EarningProfile("e", maxMinutesPerWindow = 30, bankable = false)
-        fun p(entries: List<LedgerEntry>, allowance: Long, bank: Long, daily: Int = 0) = Policy(
-            bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 60, bank = true, earn = "e")), mapOf("time.daily_limit_minutes" to JsonPrimitive(daily)), earnings = listOf(e)),
-            "kid", at(16), zone, entries, emptySet(), bank = bank, bankAllowance = { if (it == "s/0/$day") allowance else 0 })
-        fun Policy.sums() = listOf(totalSeconds, bankedSeconds, freeBank, bankAdded, plannedBank)
+    fun withdrawnTimeIsPartOfTheTimeLeftUntilItReturns() {
+        fun Policy.sums() = listOf(remainingSeconds, bankedSeconds, freeBank, bankAdded, plannedBank)
         val used = listOf(entry(LedgerKind.USED, 1800))
-        assertEquals(listOf<Long?>(1800, 0, 2400, 0, 0), p(used, 0, 2400).sums())
-        assertEquals(listOf<Long?>(3000, 1200, 1200, 1200, 1200), p(used, 1200, 2400).sums())
-        assertEquals(TimeBar(3000, 4800), TimeBar.of(p(used, 1200, 2400)))
-        // The first of its minutes is drawn and half used.
-        val drawn = listOf(entry(LedgerKind.USED, 3630), entry(LedgerKind.BANK_SPENT, 60))
-        assertEquals(listOf<Long?>(1170, 1170, 1200, 1200, 1140), p(drawn, 1200, 2340).sums())
-        // Put back: only what the begun minute has left stays.
-        assertEquals(listOf<Long?>(30, 30, 2340, 60, 0), p(drawn, 60, 2340).sums())
-        // Another device used the bank up meanwhile, and the day's limit holds for banked time too.
-        assertEquals(listOf<Long?>(1860, 60, 0, 60, 60), p(used, 1200, 60).sums())
-        assertEquals(2400L, p(used, 1200, 2400, daily = 70).totalSeconds)
-        // Earned time that can't be kept passes through the bank and takes nothing from what was set aside.
-        assertEquals(1200, p(used + entry(LedgerKind.EARNED, 300) + entry(LedgerKind.BANK_SPENT, 300), 1200, 2400).plannedBank)
+        val out = entry(LedgerKind.WITHDRAWN, 1200)
+        assertEquals(listOf<Long?>(1800, 0, 2400, 0, 0), bankPolicy(used).sums())
+        assertEquals(listOf<Long?>(3000, 1200, 1200, 1200, 1200), bankPolicy(used + out).sums())
+        assertEquals(TimeBar(3000, 4800), TimeBar.of(bankPolicy(used + out)))
+        assertEquals(listOf<Long?>(1170, 1170, 1200, 1200, 1170), bankPolicy(listOf(out, entry(LedgerKind.USED, 3630))).sums())
+        assertEquals(listOf<Long?>(1800, 0, 2400, 0, 0), bankPolicy(used + out + entry(LedgerKind.RETURNED, 1200, t = at(16))).sums())
+        assertEquals(600, bankPolicy(used + out, daily = 40).remainingSeconds, "the day's limit holds")
+        // After two hours without use it is in the bank again, before the server notes that and after.
+        assertEquals(listOf<Long?>(1200, 1200), bankPolicy(listOf(out), at(17, 59)).run { listOf(plannedBank, freeBank) })
+        assertEquals(listOf<Long?>(0, 2400), bankPolicy(listOf(out), at(18, 1)).run { listOf(plannedBank, freeBank) })
+        assertEquals(2400, bankPolicy(listOf(out, entry(LedgerKind.RETURNED, 1200, TimeAccount.AUTO, 0, at(18))), at(18, 1), before = 3600).freeBank)
+        // The question comes when little is left, and not from a server that can't take note of the answer.
+        assertTrue(bankPolicy(listOf(entry(LedgerKind.USED, 3500))).offersBank())
+        assertFalse(bankPolicy(used).offersBank())
+        val old = seg(15, 20, Mode.TIME_LIMITED, 60, bank = true).copy(windowStart = null, windowEnd = null)
+        assertFalse(policy(bundle(listOf(old)), at(16), bank = 2400).usesBank)
+        // The server's balance already holds entries up to its seq.
+        assertEquals(130, TimeAccount.bank(listOf(entry(LedgerKind.EARNED, 500, seq = 1), entry(LedgerKind.EARNED, 60, seq = 2), entry(LedgerKind.BANK_SPENT, 30, seq = 3)), 100, 1))
+    }
+
+    /** How time counts is tested with shared/fixtures/time; here, that the policy finds the windows. */
+    @Test
+    fun allUseCountsInTheWindow() {
+        val a = "a/0/$day"
+        val inner = seg(11, 13, Mode.TIME_LIMITED, 90, ref = "b/0/$day")
+        val nested = listOf(seg(8, 11, Mode.TIME_LIMITED, 60, ref = a), inner, seg(13, 16, Mode.TIME_LIMITED, 60, ref = a))
+        val before = entry(LedgerKind.USED, 2400, a, t = at(9))
+        fun left(segments: List<Segment>, e: LedgerEntry, temp: List<LocalTempWindow> = emptyList()): Long? {
+            val now = policy(bundle(segments), at(13), listOf(before, e), temp = temp).remainingSeconds
+            // Offline for four weeks, the plain week tells the same.
+            fun later(t: Instant) = t.atZone(zone).plusWeeks(4).toInstant()
+            val b = RulesBundle(children = listOf(ChildRules("kid", week = segments)))
+            val es = listOf(before, e).map { x -> x.copy(at = later(x.time!!).toString(), ref = x.ref!!.replace("$day", "${day.plusWeeks(4)}")) }
+            val moved = temp.map { it.copy(startsAt = later(it.slot().startsAt).toString(), endsAt = later(it.slot().endsAt).toString()) }
+            assertEquals(now, policy(b, later(at(13)), es, temp = moved).remainingSeconds)
+            return now
+        }
+        assertEquals(600, left(nested, entry(LedgerKind.USED, 600, inner.windowRef, t = at(12))))
+        assertEquals(0, left(nested, entry(LedgerKind.USED, 3000, inner.windowRef, t = at(12))))
+        val free = LocalTempWindow("free", "kid", Mode.UNLIMITED, startsAt = at(11).toString(), endsAt = at(13).toString())
+        val day = listOf(seg(8, 16, Mode.TIME_LIMITED, 60, ref = a))
+        assertEquals(600, left(day, entry(LedgerKind.USED, 600, free.ref, t = at(12)), listOf(free)))
+        assertEquals(Verdict.Allow(true), policy(bundle(day), at(12), temp = listOf(free)).verdict(game), "time in a window without a limit is noted")
+        // A window that another replaced here ended then, and use in it still counts.
+        val next = LocalTempWindow("next", "kid", Mode.NO_ACCESS, startsAt = at(12).toString(), endsAt = at(13).toString())
+        val cut = Timeline.windows(bundle(day).children[0], at(13), zone, listOf(free, next), emptyList()).first { it.ref == free.ref }
+        assertEquals(at(12) to true, cut.end to cut.stopped)
     }
 
     @Test
@@ -374,19 +389,19 @@ class PolicyTest {
         assertEquals(listOf(LedgerKind.EARNED to 90L), TimeAccount.earned(p.slot!!, e, 90))
         val lost = e.copy(bankable = false)
         val now = TimeAccount.earned(p.slot!!, lost, 90).map { (k, s) -> entry(k, s) }
-        assertEquals(690, TimeAccount.remaining(p.slot!!, now))
-        assertEquals(0, TimeAccount.unusedDraw(p.slot!!, now, lost))
+        assertEquals(690, policy(b, at(16), now).remainingSeconds)
         assertEquals(emptyList(), TimeAccount.earned(policy(bundle(listOf(seg(0, 24, Mode.UNLIMITED))), at(9)).slot!!, lost, 90))
     }
 
     @Test
     fun clickingThroughTakesTheTimeBackAndEndsEarning() {
         val e = EarningProfile("e", maxMinutesPerWindow = 30)
-        val slot = policy(bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 10, earn = "e")), earnings = listOf(e)), at(16)).slot!!
+        fun p(entries: List<LedgerEntry>, bank: Long = 0, profile: EarningProfile = e) = policy(bundle(listOf(seg(15, 20, Mode.TIME_LIMITED, 10, earn = "e")), earnings = listOf(profile)), at(16), entries, bank = bank)
+        val slot = p(emptyList()).slot!!
         val earned = listOf(entry(LedgerKind.EARNED, 90))
         // No more than the bank still has, and nothing is owed afterwards.
-        assertEquals(LedgerKind.REVOKED to 90L, TimeAccount.revoked(slot, e, 90, 200, earned))
-        assertEquals(LedgerKind.REVOKED to 40L, TimeAccount.revoked(slot, e, 90, 40, earned))
+        assertEquals(LedgerKind.REVOKED to 90L, p(earned, 200).revoked(90))
+        assertEquals(LedgerKind.REVOKED to 40L, p(earned, 40).revoked(90))
         assertEquals(110, TimeAccount.bank(listOf(entry(LedgerKind.REVOKED, 90)), 200, 0))
         // Even nothing taken back ends earning, but only in this window.
         assertEquals(0, TimeAccount.earnable(slot, e, earned + entry(LedgerKind.REVOKED, 0)))
@@ -394,10 +409,10 @@ class PolicyTest {
         // Time that went straight into the window comes out of the window.
         val lost = e.copy(bankable = false)
         val now = TimeAccount.earned(slot, lost, 90).map { (k, s) -> entry(k, s) }
-        val back = TimeAccount.revoked(slot, lost, 90, 0, now)
+        val back = p(now, profile = lost).revoked(200)
         assertEquals(LedgerKind.REVOKED_WINDOW to 90L, back)
-        assertEquals(600, TimeAccount.remaining(slot, now + entry(back.first, back.second)))
-        assertEquals(LedgerKind.REVOKED_WINDOW to 20L, TimeAccount.revoked(slot, lost, 90, 0, now + entry(LedgerKind.USED, 670)))
+        assertEquals(600, p(now + entry(back.first, back.second)).remainingSeconds)
+        assertEquals(LedgerKind.REVOKED_WINDOW to 20L, p(now + entry(LedgerKind.USED, 670), profile = lost).revoked(90))
     }
 
     @Test

@@ -1,0 +1,1084 @@
+{
+ "description": "How much time is left, for screentime.Replay (Go) and TimeAccount.replay (Kotlin). All times are on 2026-12-28 in UTC; used time ends at its time.",
+ "cases": [
+  {
+   "name": "A higher window uses up the lower one",
+   "windows": [
+    {
+     "ref": "a",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "b",
+     "start": "11:00",
+     "end": "13:00",
+     "limitMinutes": 90
+    }
+   ],
+   "entries": [
+    {
+     "at": "09:40",
+     "kind": "used",
+     "ref": "a",
+     "minutes": 40
+    },
+    {
+     "at": "12:30",
+     "kind": "used",
+     "ref": "b",
+     "minutes": 90
+    }
+   ],
+   "expect": [
+    {
+     "at": "10:59",
+     "ref": "a",
+     "leftMinutes": 20,
+     "usedMinutes": 40
+    },
+    {
+     "at": "11:00",
+     "ref": "b",
+     "leftMinutes": 90,
+     "usedMinutes": 0
+    },
+    {
+     "at": "12:30",
+     "ref": "b",
+     "leftMinutes": 0,
+     "usedMinutes": 90
+    },
+    {
+     "at": "13:00",
+     "ref": "a",
+     "leftMinutes": 0,
+     "usedMinutes": 130
+    },
+    {
+     "at": "15:59",
+     "ref": "a",
+     "leftMinutes": 0
+    }
+   ]
+  },
+  {
+   "name": "50 minutes in the higher window are too much as well",
+   "windows": [
+    {
+     "ref": "a",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "b",
+     "start": "11:00",
+     "end": "13:00",
+     "limitMinutes": 90
+    }
+   ],
+   "entries": [
+    {
+     "at": "09:40",
+     "kind": "used",
+     "ref": "a",
+     "minutes": 40
+    },
+    {
+     "at": "12:00",
+     "kind": "used",
+     "ref": "b",
+     "minutes": 50
+    }
+   ],
+   "expect": [
+    {
+     "at": "12:00",
+     "ref": "b",
+     "leftMinutes": 40
+    },
+    {
+     "at": "13:00",
+     "ref": "a",
+     "leftMinutes": 0,
+     "usedMinutes": 90
+    }
+   ]
+  },
+  {
+   "name": "10 minutes in the higher window leave 10",
+   "windows": [
+    {
+     "ref": "a",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "b",
+     "start": "11:00",
+     "end": "13:00",
+     "limitMinutes": 90
+    }
+   ],
+   "entries": [
+    {
+     "at": "09:40",
+     "kind": "used",
+     "ref": "a",
+     "minutes": 40
+    },
+    {
+     "at": "11:30",
+     "kind": "used",
+     "ref": "b",
+     "minutes": 10
+    },
+    {
+     "at": "13:30",
+     "kind": "used",
+     "ref": "a",
+     "minutes": 10
+    }
+   ],
+   "expect": [
+    {
+     "at": "13:00",
+     "ref": "a",
+     "leftMinutes": 10,
+     "usedMinutes": 50
+    },
+    {
+     "at": "13:30",
+     "ref": "a",
+     "leftMinutes": 0,
+     "usedMinutes": 60,
+     "overMinutes": 0
+    }
+   ]
+  },
+  {
+   "name": "Windows one after the other don't touch",
+   "windows": [
+    {
+     "ref": "a",
+     "start": "08:00",
+     "end": "12:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "c",
+     "start": "12:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    }
+   ],
+   "entries": [
+    {
+     "at": "12:00",
+     "kind": "used",
+     "ref": "a",
+     "minutes": 60
+    }
+   ],
+   "expect": [
+    {
+     "at": "11:59",
+     "ref": "a",
+     "leftMinutes": 60
+    },
+    {
+     "at": "12:00",
+     "ref": "c",
+     "leftMinutes": 60,
+     "usedMinutes": 0
+    }
+   ]
+  },
+  {
+   "name": "Only the part inside a window counts",
+   "windows": [
+    {
+     "ref": "a",
+     "start": "10:00",
+     "end": "12:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "early",
+     "start": "09:00",
+     "end": "10:30",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "late",
+     "start": "11:30",
+     "end": "13:00",
+     "limitMinutes": 60
+    }
+   ],
+   "entries": [
+    {
+     "at": "10:20",
+     "kind": "used",
+     "ref": "early",
+     "minutes": 40
+    },
+    {
+     "at": "12:10",
+     "kind": "used",
+     "ref": "late",
+     "minutes": 40
+    }
+   ],
+   "expect": [
+    {
+     "at": "10:30",
+     "ref": "a",
+     "leftMinutes": 40,
+     "usedMinutes": 20
+    },
+    {
+     "at": "12:10",
+     "ref": "a",
+     "leftMinutes": 10,
+     "usedMinutes": 50
+    }
+   ]
+  },
+  {
+   "name": "Withdrawn time is for every window and returns after 2 hours",
+   "windows": [
+    {
+     "ref": "outer",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "inner",
+     "start": "11:00",
+     "end": "14:00",
+     "limitMinutes": 90
+    }
+   ],
+   "entries": [
+    {
+     "at": "09:50",
+     "kind": "withdrawn",
+     "ref": "outer",
+     "minutes": 30
+    },
+    {
+     "at": "10:10",
+     "kind": "used",
+     "ref": "outer",
+     "minutes": 70
+    },
+    {
+     "at": "12:40",
+     "kind": "used",
+     "ref": "inner",
+     "minutes": 100
+    }
+   ],
+   "expect": [
+    {
+     "at": "10:10",
+     "ref": "outer",
+     "leftMinutes": 20,
+     "poolMinutes": 20
+    },
+    {
+     "at": "11:00",
+     "ref": "inner",
+     "leftMinutes": 110,
+     "poolMinutes": 20
+    },
+    {
+     "at": "12:40",
+     "ref": "inner",
+     "leftMinutes": 10,
+     "poolMinutes": 10
+    },
+    {
+     "at": "14:00",
+     "ref": "outer",
+     "leftMinutes": 10,
+     "poolMinutes": 10
+    },
+    {
+     "at": "14:39",
+     "ref": "outer",
+     "leftMinutes": 10,
+     "poolMinutes": 10,
+     "returnedMinutes": 0
+    },
+    {
+     "at": "14:40",
+     "ref": "outer",
+     "leftMinutes": 0,
+     "poolMinutes": 0,
+     "returnedMinutes": 10
+    }
+   ]
+  },
+  {
+   "name": "More can be withdrawn after the return",
+   "windows": [
+    {
+     "ref": "outer",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "inner",
+     "start": "11:00",
+     "end": "14:00",
+     "limitMinutes": 90
+    }
+   ],
+   "entries": [
+    {
+     "at": "09:50",
+     "kind": "withdrawn",
+     "ref": "outer",
+     "minutes": 30
+    },
+    {
+     "at": "10:10",
+     "kind": "used",
+     "ref": "outer",
+     "minutes": 70
+    },
+    {
+     "at": "12:40",
+     "kind": "used",
+     "ref": "inner",
+     "minutes": 100
+    },
+    {
+     "at": "14:45",
+     "kind": "withdrawn",
+     "ref": "outer",
+     "minutes": 5
+    }
+   ],
+   "expect": [
+    {
+     "at": "14:45",
+     "ref": "outer",
+     "leftMinutes": 5,
+     "poolMinutes": 5,
+     "returnedMinutes": 10
+    }
+   ]
+  },
+  {
+   "name": "Withdrawn time can be put back",
+   "windows": [
+    {
+     "ref": "outer",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    }
+   ],
+   "entries": [
+    {
+     "at": "09:00",
+     "kind": "used",
+     "ref": "outer",
+     "minutes": 60
+    },
+    {
+     "at": "09:00",
+     "kind": "withdrawn",
+     "ref": "outer",
+     "minutes": 30
+    },
+    {
+     "at": "09:10",
+     "kind": "used",
+     "ref": "outer",
+     "minutes": 10
+    },
+    {
+     "at": "09:15",
+     "kind": "returned",
+     "ref": "outer",
+     "minutes": 15
+    }
+   ],
+   "expect": [
+    {
+     "at": "09:15",
+     "ref": "outer",
+     "leftMinutes": 5,
+     "poolMinutes": 5
+    },
+    {
+     "at": "11:10",
+     "ref": "outer",
+     "leftMinutes": 0,
+     "returnedMinutes": 5
+    }
+   ]
+  },
+  {
+   "name": "Withdrawn time used in the higher window counts in the lower one",
+   "windows": [
+    {
+     "ref": "a",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "b",
+     "start": "11:00",
+     "end": "13:00",
+     "limitMinutes": 10
+    }
+   ],
+   "entries": [
+    {
+     "at": "09:40",
+     "kind": "used",
+     "ref": "a",
+     "minutes": 40
+    },
+    {
+     "at": "11:00",
+     "kind": "withdrawn",
+     "ref": "b",
+     "minutes": 5
+    },
+    {
+     "at": "11:15",
+     "kind": "used",
+     "ref": "b",
+     "minutes": 15
+    }
+   ],
+   "expect": [
+    {
+     "at": "11:15",
+     "ref": "b",
+     "leftMinutes": 0,
+     "poolMinutes": 0
+    },
+    {
+     "at": "13:00",
+     "ref": "a",
+     "leftMinutes": 5,
+     "usedMinutes": 55
+    }
+   ]
+  },
+  {
+   "name": "A device that was offline used withdrawn time after all",
+   "windows": [
+    {
+     "ref": "outer",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    }
+   ],
+   "entries": [
+    {
+     "at": "09:00",
+     "kind": "used",
+     "ref": "outer",
+     "minutes": 60
+    },
+    {
+     "at": "09:00",
+     "kind": "withdrawn",
+     "ref": "outer",
+     "minutes": 30
+    },
+    {
+     "at": "11:00",
+     "kind": "returned",
+     "ref": "auto",
+     "minutes": 30
+    },
+    {
+     "at": "10:30",
+     "kind": "used",
+     "ref": "outer",
+     "minutes": 10
+    }
+   ],
+   "expect": [
+    {
+     "at": "12:29",
+     "ref": "outer",
+     "leftMinutes": 20,
+     "poolMinutes": 20
+    },
+    {
+     "at": "12:30",
+     "ref": "outer",
+     "leftMinutes": 0,
+     "returnedMinutes": 20
+    }
+   ]
+  },
+  {
+   "name": "A temporary window without a limit counts",
+   "windows": [
+    {
+     "ref": "a",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "temp/free",
+     "start": "11:00",
+     "end": "13:00",
+     "mode": "unlimited"
+    }
+   ],
+   "entries": [
+    {
+     "at": "13:00",
+     "kind": "used",
+     "ref": "temp/free",
+     "minutes": 120
+    }
+   ],
+   "expect": [
+    {
+     "at": "13:00",
+     "ref": "a",
+     "leftMinutes": 0,
+     "usedMinutes": 120
+    }
+   ]
+  },
+  {
+   "name": "10 minutes in it leave 10",
+   "windows": [
+    {
+     "ref": "a",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "temp/free",
+     "start": "11:00",
+     "end": "13:00",
+     "mode": "unlimited"
+    }
+   ],
+   "entries": [
+    {
+     "at": "09:40",
+     "kind": "used",
+     "ref": "a",
+     "minutes": 40
+    },
+    {
+     "at": "11:10",
+     "kind": "used",
+     "ref": "temp/free",
+     "minutes": 10
+    }
+   ],
+   "expect": [
+    {
+     "at": "13:00",
+     "ref": "a",
+     "leftMinutes": 10,
+     "usedMinutes": 50
+    }
+   ]
+  },
+  {
+   "name": "A limited temporary window counts",
+   "windows": [
+    {
+     "ref": "a",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "temp/l",
+     "start": "11:00",
+     "end": "12:00",
+     "limitMinutes": 30
+    }
+   ],
+   "entries": [
+    {
+     "at": "09:40",
+     "kind": "used",
+     "ref": "a",
+     "minutes": 40
+    },
+    {
+     "at": "11:15",
+     "kind": "used",
+     "ref": "temp/l",
+     "minutes": 15
+    }
+   ],
+   "expect": [
+    {
+     "at": "11:15",
+     "ref": "temp/l",
+     "leftMinutes": 15
+    },
+    {
+     "at": "12:00",
+     "ref": "a",
+     "leftMinutes": 5
+    }
+   ]
+  },
+  {
+   "name": "Windows of two policies",
+   "windows": [
+    {
+     "ref": "p1",
+     "start": "09:00",
+     "end": "18:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "p2",
+     "start": "14:00",
+     "end": "20:00",
+     "limitMinutes": 45
+    }
+   ],
+   "entries": [
+    {
+     "at": "14:30",
+     "kind": "used",
+     "ref": "p1",
+     "minutes": 30
+    }
+   ],
+   "expect": [
+    {
+     "at": "14:30",
+     "ref": "p1",
+     "leftMinutes": 30
+    },
+    {
+     "at": "18:00",
+     "ref": "p2",
+     "leftMinutes": 15,
+     "usedMinutes": 30
+    }
+   ]
+  },
+  {
+   "name": "Windows of two policies, the other first",
+   "windows": [
+    {
+     "ref": "p1",
+     "start": "09:00",
+     "end": "18:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "p2",
+     "start": "14:00",
+     "end": "20:00",
+     "limitMinutes": 45
+    }
+   ],
+   "entries": [
+    {
+     "at": "14:30",
+     "kind": "used",
+     "ref": "p2",
+     "minutes": 30
+    }
+   ],
+   "expect": [
+    {
+     "at": "14:30",
+     "ref": "p2",
+     "leftMinutes": 15
+    },
+    {
+     "at": "19:59",
+     "ref": "p2",
+     "leftMinutes": 15
+    },
+    {
+     "at": "17:00",
+     "ref": "p1",
+     "leftMinutes": 30
+    }
+   ]
+  },
+  {
+   "name": "Granted time is whole after an hour too much",
+   "windows": [
+    {
+     "ref": "a",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "temp/free",
+     "start": "11:00",
+     "end": "13:00",
+     "mode": "unlimited"
+    }
+   ],
+   "entries": [
+    {
+     "at": "13:00",
+     "kind": "used",
+     "ref": "temp/free",
+     "minutes": 120
+    },
+    {
+     "at": "13:05",
+     "kind": "granted",
+     "ref": "a",
+     "minutes": 30
+    },
+    {
+     "at": "13:35",
+     "kind": "used",
+     "ref": "a",
+     "minutes": 30
+    }
+   ],
+   "expect": [
+    {
+     "at": "13:04",
+     "ref": "a",
+     "leftMinutes": 0
+    },
+    {
+     "at": "13:05",
+     "ref": "a",
+     "leftMinutes": 30
+    },
+    {
+     "at": "13:35",
+     "ref": "a",
+     "leftMinutes": 0,
+     "overMinutes": 0
+    }
+   ]
+  },
+  {
+   "name": "Granted time ends after 30 minutes without use",
+   "windows": [
+    {
+     "ref": "a",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "temp/free",
+     "start": "11:00",
+     "end": "13:00",
+     "mode": "unlimited"
+    }
+   ],
+   "entries": [
+    {
+     "at": "13:00",
+     "kind": "used",
+     "ref": "temp/free",
+     "minutes": 120
+    },
+    {
+     "at": "13:05",
+     "kind": "granted",
+     "ref": "a",
+     "minutes": 30
+    },
+    {
+     "at": "13:20",
+     "kind": "used",
+     "ref": "a",
+     "minutes": 15
+    }
+   ],
+   "expect": [
+    {
+     "at": "13:49",
+     "ref": "a",
+     "leftMinutes": 15
+    },
+    {
+     "at": "13:50",
+     "ref": "a",
+     "leftMinutes": 0,
+     "returnedMinutes": 0
+    }
+   ]
+  },
+  {
+   "name": "Granted time goes on into a window that resumes",
+   "windows": [
+    {
+     "ref": "a",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "b",
+     "start": "11:00",
+     "end": "13:00",
+     "limitMinutes": 90
+    }
+   ],
+   "entries": [
+    {
+     "at": "09:00",
+     "kind": "used",
+     "ref": "a",
+     "minutes": 60
+    },
+    {
+     "at": "12:50",
+     "kind": "used",
+     "ref": "b",
+     "minutes": 90
+    },
+    {
+     "at": "12:50",
+     "kind": "granted",
+     "ref": "b",
+     "minutes": 30
+    },
+    {
+     "at": "13:10",
+     "kind": "used",
+     "ref": "a",
+     "minutes": 20
+    }
+   ],
+   "expect": [
+    {
+     "at": "12:50",
+     "ref": "b",
+     "leftMinutes": 30
+    },
+    {
+     "at": "13:00",
+     "ref": "a",
+     "leftMinutes": 30
+    },
+    {
+     "at": "13:10",
+     "ref": "a",
+     "leftMinutes": 10
+    },
+    {
+     "at": "13:40",
+     "ref": "a",
+     "leftMinutes": 0
+    }
+   ]
+  },
+  {
+   "name": "A new window's time comes off granted time",
+   "windows": [
+    {
+     "ref": "a",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "c",
+     "start": "16:00",
+     "end": "20:00",
+     "limitMinutes": 30,
+     "begins": "16:00"
+    }
+   ],
+   "entries": [
+    {
+     "at": "15:50",
+     "kind": "used",
+     "ref": "a",
+     "minutes": 60
+    },
+    {
+     "at": "15:50",
+     "kind": "granted",
+     "ref": "a",
+     "minutes": 40
+    },
+    {
+     "at": "16:40",
+     "kind": "used",
+     "ref": "c",
+     "minutes": 40
+    }
+   ],
+   "expect": [
+    {
+     "at": "15:59",
+     "ref": "a",
+     "leftMinutes": 40
+    },
+    {
+     "at": "16:00",
+     "ref": "c",
+     "leftMinutes": 40
+    },
+    {
+     "at": "16:40",
+     "ref": "c",
+     "leftMinutes": 0,
+     "overMinutes": 0
+    }
+   ]
+  },
+  {
+   "name": "Only what the new window has left comes off",
+   "windows": [
+    {
+     "ref": "a",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "c",
+     "start": "14:00",
+     "end": "20:00",
+     "limitMinutes": 30,
+     "begins": "16:00"
+    }
+   ],
+   "entries": [
+    {
+     "at": "14:50",
+     "kind": "used",
+     "ref": "a",
+     "minutes": 50
+    },
+    {
+     "at": "15:55",
+     "kind": "granted",
+     "ref": "a",
+     "minutes": 40
+    }
+   ],
+   "expect": [
+    {
+     "at": "16:00",
+     "ref": "c",
+     "leftMinutes": 40
+    }
+   ]
+  },
+  {
+   "name": "Time put into a window stays there",
+   "windows": [
+    {
+     "ref": "a",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    },
+    {
+     "ref": "b",
+     "start": "11:00",
+     "end": "13:00",
+     "limitMinutes": 90
+    }
+   ],
+   "entries": [
+    {
+     "at": "09:00",
+     "kind": "used",
+     "ref": "a",
+     "minutes": 60
+    },
+    {
+     "at": "09:00",
+     "kind": "earned",
+     "ref": "a",
+     "minutes": 10
+    },
+    {
+     "at": "09:00",
+     "kind": "bank_spent",
+     "ref": "a",
+     "minutes": 10
+    }
+   ],
+   "expect": [
+    {
+     "at": "09:00",
+     "ref": "a",
+     "leftMinutes": 10,
+     "poolMinutes": 0
+    },
+    {
+     "at": "11:00",
+     "ref": "b",
+     "leftMinutes": 90
+    },
+    {
+     "at": "13:30",
+     "ref": "a",
+     "leftMinutes": 10,
+     "returnedMinutes": 0
+    }
+   ]
+  },
+  {
+   "name": "Two offline devices went over the limit",
+   "windows": [
+    {
+     "ref": "a",
+     "start": "08:00",
+     "end": "16:00",
+     "limitMinutes": 60
+    }
+   ],
+   "entries": [
+    {
+     "at": "09:00",
+     "kind": "used",
+     "ref": "a",
+     "minutes": 60
+    },
+    {
+     "at": "09:00",
+     "kind": "used",
+     "ref": "a",
+     "minutes": 25
+    }
+   ],
+   "expect": [
+    {
+     "at": "09:00",
+     "ref": "a",
+     "leftMinutes": 0,
+     "usedMinutes": 85,
+     "overMinutes": 25
+    }
+   ]
+  }
+ ]
+}

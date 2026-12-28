@@ -37,10 +37,7 @@ type state struct {
 	Install   *installWindow     `json:"install,omitempty"`
 	Clock     rules.SilentClock  `json:"clock"`
 
-	Last      *lastWindow          `json:"last,omitempty"`
-	BankRef   string               `json:"bankRef"` // "child|window" the child chose to use banked time in
-	BankUse   int64                `json:"bankUse"`
-	BankAsked string               `json:"bankAsked"`
+	BankAsked string               `json:"bankAsked"` // "child|window" in which the page about banked time opened
 	Overuse   string               `json:"overuse"`
 	Skips     map[string][]string  `json:"skips"` // child to times
 	Sessions  []api.Session        `json:"sessions"`
@@ -65,11 +62,6 @@ type installWindow struct {
 	Child string    `json:"child"`
 	App   string    `json:"app"`
 	Until time.Time `json:"until"`
-}
-
-type lastWindow struct {
-	Child string     `json:"child"`
-	Slot  rules.Slot `json:"slot"`
 }
 
 type gameSave struct {

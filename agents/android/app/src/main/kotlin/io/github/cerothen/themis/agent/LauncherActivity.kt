@@ -223,7 +223,7 @@ class LauncherActivity : ComponentActivity() {
             if (p.rules.flag("time.allow_requests", true) && (p.blockReason != null || p.remainingSeconds != null)) add(DockButton.ASK)
             if (Chores.today(app, p).isNotEmpty()) add(DockButton.CHORES)
             if (freeGames(this@LauncherActivity, app, child).isNotEmpty()) add(DockButton.GAMES)
-            if (p.bank > 0 || child.earnings.isNotEmpty()) add(DockButton.BANK)
+            if (bank > 0 || p.plannedBank > 0 || child.earnings.isNotEmpty()) add(DockButton.BANK)
             if (e.canSwitchChild) add(DockButton.SWITCH)
         }
         return HomeView(p, if (p == null || lockout == Lockout.State.LOCKED) emptyList() else HomeApps.list(this, app, p), p?.let(TimeBar::of), bank, buttons, lockout)

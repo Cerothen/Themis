@@ -93,48 +93,64 @@
         {
           "start": "2026-12-21T00:00:00-05:00",
           "end": "2026-12-22T00:00:00-05:00",
+          "windowStart": "2026-12-21T00:00:00-05:00",
+          "windowEnd": "2026-12-22T00:00:00-05:00",
           "mode": "unlimited",
           "windowRef": "outside/2026-12-21"
         },
         {
           "start": "2026-12-22T00:00:00-05:00",
           "end": "2026-12-23T00:00:00-05:00",
+          "windowStart": "2026-12-22T00:00:00-05:00",
+          "windowEnd": "2026-12-23T00:00:00-05:00",
           "mode": "unlimited",
           "windowRef": "outside/2026-12-22"
         },
         {
           "start": "2026-12-23T00:00:00-05:00",
           "end": "2026-12-24T00:00:00-05:00",
+          "windowStart": "2026-12-23T00:00:00-05:00",
+          "windowEnd": "2026-12-24T00:00:00-05:00",
           "mode": "unlimited",
           "windowRef": "outside/2026-12-23"
         },
         {
           "start": "2026-12-24T00:00:00-05:00",
           "end": "2026-12-25T00:00:00-05:00",
+          "windowStart": "2026-12-24T00:00:00-05:00",
+          "windowEnd": "2026-12-25T00:00:00-05:00",
           "mode": "unlimited",
           "windowRef": "outside/2026-12-24"
         },
         {
           "start": "2026-12-25T00:00:00-05:00",
           "end": "2026-12-26T00:00:00-05:00",
+          "windowStart": "2026-12-25T00:00:00-05:00",
+          "windowEnd": "2026-12-26T00:00:00-05:00",
           "mode": "unlimited",
           "windowRef": "outside/2026-12-25"
         },
         {
           "start": "2026-12-26T00:00:00-05:00",
           "end": "2026-12-27T00:00:00-05:00",
+          "windowStart": "2026-12-26T00:00:00-05:00",
+          "windowEnd": "2026-12-27T00:00:00-05:00",
           "mode": "unlimited",
           "windowRef": "outside/2026-12-26"
         },
         {
           "start": "2026-12-27T00:00:00-05:00",
           "end": "2026-12-28T00:00:00-05:00",
+          "windowStart": "2026-12-27T00:00:00-05:00",
+          "windowEnd": "2026-12-28T00:00:00-05:00",
           "mode": "unlimited",
           "windowRef": "outside/2026-12-27"
         },
         {
           "start": "2026-12-28T00:00:00-05:00",
           "end": "2026-12-29T00:00:00-05:00",
+          "windowStart": "2026-12-28T00:00:00-05:00",
+          "windowEnd": "2026-12-29T00:00:00-05:00",
           "mode": "unlimited",
           "windowRef": "outside/2026-12-28"
         }
@@ -143,42 +159,56 @@
         {
           "start": "2026-12-21T00:00:00-05:00",
           "end": "2026-12-22T00:00:00-05:00",
+          "windowStart": "2026-12-21T00:00:00-05:00",
+          "windowEnd": "2026-12-22T00:00:00-05:00",
           "mode": "unlimited",
           "windowRef": "outside/2026-12-21"
         },
         {
           "start": "2026-12-22T00:00:00-05:00",
           "end": "2026-12-23T00:00:00-05:00",
+          "windowStart": "2026-12-22T00:00:00-05:00",
+          "windowEnd": "2026-12-23T00:00:00-05:00",
           "mode": "unlimited",
           "windowRef": "outside/2026-12-22"
         },
         {
           "start": "2026-12-23T00:00:00-05:00",
           "end": "2026-12-24T00:00:00-05:00",
+          "windowStart": "2026-12-23T00:00:00-05:00",
+          "windowEnd": "2026-12-24T00:00:00-05:00",
           "mode": "unlimited",
           "windowRef": "outside/2026-12-23"
         },
         {
           "start": "2026-12-24T00:00:00-05:00",
           "end": "2026-12-25T00:00:00-05:00",
+          "windowStart": "2026-12-24T00:00:00-05:00",
+          "windowEnd": "2026-12-25T00:00:00-05:00",
           "mode": "unlimited",
           "windowRef": "outside/2026-12-24"
         },
         {
           "start": "2026-12-25T00:00:00-05:00",
           "end": "2026-12-26T00:00:00-05:00",
+          "windowStart": "2026-12-25T00:00:00-05:00",
+          "windowEnd": "2026-12-26T00:00:00-05:00",
           "mode": "unlimited",
           "windowRef": "outside/2026-12-25"
         },
         {
           "start": "2026-12-26T00:00:00-05:00",
           "end": "2026-12-27T00:00:00-05:00",
+          "windowStart": "2026-12-26T00:00:00-05:00",
+          "windowEnd": "2026-12-27T00:00:00-05:00",
           "mode": "unlimited",
           "windowRef": "outside/2026-12-26"
         },
         {
           "start": "2026-12-27T00:00:00-05:00",
           "end": "2026-12-28T00:00:00-05:00",
+          "windowStart": "2026-12-27T00:00:00-05:00",
+          "windowEnd": "2026-12-28T00:00:00-05:00",
           "mode": "unlimited",
           "windowRef": "outside/2026-12-27"
         }
@@ -273,12 +303,16 @@
           {
             "start": "2026-12-21T00:00:00-05:00",
             "end": "2026-12-21T08:00:00-05:00",
+            "windowStart": "2026-12-21T00:00:00-05:00",
+            "windowEnd": "2026-12-21T08:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-21"
           },
           {
             "start": "2026-12-21T08:00:00-05:00",
             "end": "2026-12-21T11:00:00-05:00",
+            "windowStart": "2026-12-21T08:00:00-05:00",
+            "windowEnd": "2026-12-21T16:00:00-05:00",
             "mode": "time_limited",
             "limitMinutes": 60,
             "earningAllowed": true,
@@ -295,12 +329,16 @@
           {
             "start": "2026-12-21T11:00:00-05:00",
             "end": "2026-12-21T12:00:00-05:00",
+            "windowStart": "2026-12-21T11:00:00-05:00",
+            "windowEnd": "2026-12-21T12:00:00-05:00",
             "mode": "no_access",
             "windowRef": "temp/t1"
           },
           {
             "start": "2026-12-21T12:00:00-05:00",
             "end": "2026-12-21T16:00:00-05:00",
+            "windowStart": "2026-12-21T08:00:00-05:00",
+            "windowEnd": "2026-12-21T16:00:00-05:00",
             "mode": "time_limited",
             "limitMinutes": 60,
             "earningAllowed": true,
@@ -317,18 +355,24 @@
           {
             "start": "2026-12-21T16:00:00-05:00",
             "end": "2026-12-22T00:00:00-05:00",
+            "windowStart": "2026-12-21T16:00:00-05:00",
+            "windowEnd": "2026-12-22T00:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-21"
           },
           {
             "start": "2026-12-22T00:00:00-05:00",
             "end": "2026-12-22T08:00:00-05:00",
+            "windowStart": "2026-12-22T00:00:00-05:00",
+            "windowEnd": "2026-12-22T08:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-22"
           },
           {
             "start": "2026-12-22T08:00:00-05:00",
             "end": "2026-12-22T16:00:00-05:00",
+            "windowStart": "2026-12-22T08:00:00-05:00",
+            "windowEnd": "2026-12-22T16:00:00-05:00",
             "mode": "time_limited",
             "limitMinutes": 60,
             "earningAllowed": true,
@@ -345,18 +389,24 @@
           {
             "start": "2026-12-22T16:00:00-05:00",
             "end": "2026-12-23T00:00:00-05:00",
+            "windowStart": "2026-12-22T16:00:00-05:00",
+            "windowEnd": "2026-12-23T00:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-22"
           },
           {
             "start": "2026-12-23T00:00:00-05:00",
             "end": "2026-12-23T08:00:00-05:00",
+            "windowStart": "2026-12-23T00:00:00-05:00",
+            "windowEnd": "2026-12-23T08:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-23"
           },
           {
             "start": "2026-12-23T08:00:00-05:00",
             "end": "2026-12-23T16:00:00-05:00",
+            "windowStart": "2026-12-23T08:00:00-05:00",
+            "windowEnd": "2026-12-23T16:00:00-05:00",
             "mode": "time_limited",
             "limitMinutes": 60,
             "earningAllowed": true,
@@ -373,18 +423,24 @@
           {
             "start": "2026-12-23T16:00:00-05:00",
             "end": "2026-12-24T00:00:00-05:00",
+            "windowStart": "2026-12-23T16:00:00-05:00",
+            "windowEnd": "2026-12-24T00:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-23"
           },
           {
             "start": "2026-12-24T00:00:00-05:00",
             "end": "2026-12-24T08:00:00-05:00",
+            "windowStart": "2026-12-24T00:00:00-05:00",
+            "windowEnd": "2026-12-24T08:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-24"
           },
           {
             "start": "2026-12-24T08:00:00-05:00",
             "end": "2026-12-24T16:00:00-05:00",
+            "windowStart": "2026-12-24T08:00:00-05:00",
+            "windowEnd": "2026-12-24T16:00:00-05:00",
             "mode": "time_limited",
             "limitMinutes": 60,
             "earningAllowed": true,
@@ -401,18 +457,24 @@
           {
             "start": "2026-12-24T16:00:00-05:00",
             "end": "2026-12-25T00:00:00-05:00",
+            "windowStart": "2026-12-24T16:00:00-05:00",
+            "windowEnd": "2026-12-25T00:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-24"
           },
           {
             "start": "2026-12-25T00:00:00-05:00",
             "end": "2026-12-25T08:00:00-05:00",
+            "windowStart": "2026-12-25T00:00:00-05:00",
+            "windowEnd": "2026-12-25T08:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-25"
           },
           {
             "start": "2026-12-25T08:00:00-05:00",
             "end": "2026-12-25T16:00:00-05:00",
+            "windowStart": "2026-12-25T08:00:00-05:00",
+            "windowEnd": "2026-12-25T16:00:00-05:00",
             "mode": "time_limited",
             "limitMinutes": 60,
             "earningAllowed": true,
@@ -429,18 +491,24 @@
           {
             "start": "2026-12-25T16:00:00-05:00",
             "end": "2026-12-26T00:00:00-05:00",
+            "windowStart": "2026-12-25T16:00:00-05:00",
+            "windowEnd": "2026-12-26T00:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-25"
           },
           {
             "start": "2026-12-26T00:00:00-05:00",
             "end": "2026-12-26T08:00:00-05:00",
+            "windowStart": "2026-12-26T00:00:00-05:00",
+            "windowEnd": "2026-12-26T08:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-26"
           },
           {
             "start": "2026-12-26T08:00:00-05:00",
             "end": "2026-12-26T16:00:00-05:00",
+            "windowStart": "2026-12-26T08:00:00-05:00",
+            "windowEnd": "2026-12-26T16:00:00-05:00",
             "mode": "time_limited",
             "limitMinutes": 60,
             "earningAllowed": true,
@@ -457,18 +525,24 @@
           {
             "start": "2026-12-26T16:00:00-05:00",
             "end": "2026-12-27T00:00:00-05:00",
+            "windowStart": "2026-12-26T16:00:00-05:00",
+            "windowEnd": "2026-12-27T00:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-26"
           },
           {
             "start": "2026-12-27T00:00:00-05:00",
             "end": "2026-12-27T08:00:00-05:00",
+            "windowStart": "2026-12-27T00:00:00-05:00",
+            "windowEnd": "2026-12-27T08:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-27"
           },
           {
             "start": "2026-12-27T08:00:00-05:00",
             "end": "2026-12-27T16:00:00-05:00",
+            "windowStart": "2026-12-27T08:00:00-05:00",
+            "windowEnd": "2026-12-27T16:00:00-05:00",
             "mode": "time_limited",
             "limitMinutes": 60,
             "earningAllowed": true,
@@ -485,18 +559,24 @@
           {
             "start": "2026-12-27T16:00:00-05:00",
             "end": "2026-12-28T00:00:00-05:00",
+            "windowStart": "2026-12-27T16:00:00-05:00",
+            "windowEnd": "2026-12-28T00:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-27"
           },
           {
             "start": "2026-12-28T00:00:00-05:00",
             "end": "2026-12-28T08:00:00-05:00",
+            "windowStart": "2026-12-28T00:00:00-05:00",
+            "windowEnd": "2026-12-28T08:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-28"
           },
           {
             "start": "2026-12-28T08:00:00-05:00",
             "end": "2026-12-28T16:00:00-05:00",
+            "windowStart": "2026-12-28T08:00:00-05:00",
+            "windowEnd": "2026-12-28T16:00:00-05:00",
             "mode": "time_limited",
             "limitMinutes": 60,
             "earningAllowed": true,
@@ -513,6 +593,8 @@
           {
             "start": "2026-12-28T16:00:00-05:00",
             "end": "2026-12-29T00:00:00-05:00",
+            "windowStart": "2026-12-28T16:00:00-05:00",
+            "windowEnd": "2026-12-29T00:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-28"
           }
@@ -521,12 +603,16 @@
           {
             "start": "2026-12-21T00:00:00-05:00",
             "end": "2026-12-21T08:00:00-05:00",
+            "windowStart": "2026-12-21T00:00:00-05:00",
+            "windowEnd": "2026-12-21T08:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-21"
           },
           {
             "start": "2026-12-21T08:00:00-05:00",
             "end": "2026-12-21T16:00:00-05:00",
+            "windowStart": "2026-12-21T08:00:00-05:00",
+            "windowEnd": "2026-12-21T16:00:00-05:00",
             "mode": "time_limited",
             "limitMinutes": 60,
             "earningAllowed": true,
@@ -537,18 +623,24 @@
           {
             "start": "2026-12-21T16:00:00-05:00",
             "end": "2026-12-22T00:00:00-05:00",
+            "windowStart": "2026-12-21T16:00:00-05:00",
+            "windowEnd": "2026-12-22T00:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-21"
           },
           {
             "start": "2026-12-22T00:00:00-05:00",
             "end": "2026-12-22T08:00:00-05:00",
+            "windowStart": "2026-12-22T00:00:00-05:00",
+            "windowEnd": "2026-12-22T08:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-22"
           },
           {
             "start": "2026-12-22T08:00:00-05:00",
             "end": "2026-12-22T16:00:00-05:00",
+            "windowStart": "2026-12-22T08:00:00-05:00",
+            "windowEnd": "2026-12-22T16:00:00-05:00",
             "mode": "time_limited",
             "limitMinutes": 60,
             "earningAllowed": true,
@@ -559,18 +651,24 @@
           {
             "start": "2026-12-22T16:00:00-05:00",
             "end": "2026-12-23T00:00:00-05:00",
+            "windowStart": "2026-12-22T16:00:00-05:00",
+            "windowEnd": "2026-12-23T00:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-22"
           },
           {
             "start": "2026-12-23T00:00:00-05:00",
             "end": "2026-12-23T08:00:00-05:00",
+            "windowStart": "2026-12-23T00:00:00-05:00",
+            "windowEnd": "2026-12-23T08:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-23"
           },
           {
             "start": "2026-12-23T08:00:00-05:00",
             "end": "2026-12-23T16:00:00-05:00",
+            "windowStart": "2026-12-23T08:00:00-05:00",
+            "windowEnd": "2026-12-23T16:00:00-05:00",
             "mode": "time_limited",
             "limitMinutes": 60,
             "earningAllowed": true,
@@ -581,18 +679,24 @@
           {
             "start": "2026-12-23T16:00:00-05:00",
             "end": "2026-12-24T00:00:00-05:00",
+            "windowStart": "2026-12-23T16:00:00-05:00",
+            "windowEnd": "2026-12-24T00:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-23"
           },
           {
             "start": "2026-12-24T00:00:00-05:00",
             "end": "2026-12-24T08:00:00-05:00",
+            "windowStart": "2026-12-24T00:00:00-05:00",
+            "windowEnd": "2026-12-24T08:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-24"
           },
           {
             "start": "2026-12-24T08:00:00-05:00",
             "end": "2026-12-24T16:00:00-05:00",
+            "windowStart": "2026-12-24T08:00:00-05:00",
+            "windowEnd": "2026-12-24T16:00:00-05:00",
             "mode": "time_limited",
             "limitMinutes": 60,
             "earningAllowed": true,
@@ -603,18 +707,24 @@
           {
             "start": "2026-12-24T16:00:00-05:00",
             "end": "2026-12-25T00:00:00-05:00",
+            "windowStart": "2026-12-24T16:00:00-05:00",
+            "windowEnd": "2026-12-25T00:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-24"
           },
           {
             "start": "2026-12-25T00:00:00-05:00",
             "end": "2026-12-25T08:00:00-05:00",
+            "windowStart": "2026-12-25T00:00:00-05:00",
+            "windowEnd": "2026-12-25T08:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-25"
           },
           {
             "start": "2026-12-25T08:00:00-05:00",
             "end": "2026-12-25T16:00:00-05:00",
+            "windowStart": "2026-12-25T08:00:00-05:00",
+            "windowEnd": "2026-12-25T16:00:00-05:00",
             "mode": "time_limited",
             "limitMinutes": 60,
             "earningAllowed": true,
@@ -625,18 +735,24 @@
           {
             "start": "2026-12-25T16:00:00-05:00",
             "end": "2026-12-26T00:00:00-05:00",
+            "windowStart": "2026-12-25T16:00:00-05:00",
+            "windowEnd": "2026-12-26T00:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-25"
           },
           {
             "start": "2026-12-26T00:00:00-05:00",
             "end": "2026-12-26T08:00:00-05:00",
+            "windowStart": "2026-12-26T00:00:00-05:00",
+            "windowEnd": "2026-12-26T08:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-26"
           },
           {
             "start": "2026-12-26T08:00:00-05:00",
             "end": "2026-12-26T16:00:00-05:00",
+            "windowStart": "2026-12-26T08:00:00-05:00",
+            "windowEnd": "2026-12-26T16:00:00-05:00",
             "mode": "time_limited",
             "limitMinutes": 60,
             "earningAllowed": true,
@@ -647,18 +763,24 @@
           {
             "start": "2026-12-26T16:00:00-05:00",
             "end": "2026-12-27T00:00:00-05:00",
+            "windowStart": "2026-12-26T16:00:00-05:00",
+            "windowEnd": "2026-12-27T00:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-26"
           },
           {
             "start": "2026-12-27T00:00:00-05:00",
             "end": "2026-12-27T08:00:00-05:00",
+            "windowStart": "2026-12-27T00:00:00-05:00",
+            "windowEnd": "2026-12-27T08:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-27"
           },
           {
             "start": "2026-12-27T08:00:00-05:00",
             "end": "2026-12-27T16:00:00-05:00",
+            "windowStart": "2026-12-27T08:00:00-05:00",
+            "windowEnd": "2026-12-27T16:00:00-05:00",
             "mode": "time_limited",
             "limitMinutes": 60,
             "earningAllowed": true,
@@ -669,6 +791,8 @@
           {
             "start": "2026-12-27T16:00:00-05:00",
             "end": "2026-12-28T00:00:00-05:00",
+            "windowStart": "2026-12-27T16:00:00-05:00",
+            "windowEnd": "2026-12-28T00:00:00-05:00",
             "mode": "unlimited",
             "windowRef": "outside/2026-12-27"
           }

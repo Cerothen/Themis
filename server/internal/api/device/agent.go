@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -26,7 +27,7 @@ import (
 type LedgerEntry struct {
 	Seq     int64  `json:"seq" minimum:"1" doc:"The device's own number; a repeated upload is ignored"`
 	ChildID string `json:"childId"`
-	Kind    string `json:"kind" enum:"used,earned,banked,bank_spent,granted,expired,taken,revoked,revoked_window"`
+	Kind    string `json:"kind" enum:"used,earned,banked,bank_spent,granted,expired,taken,revoked,revoked_window,withdrawn,returned"`
 	Seconds int    `json:"seconds" minimum:"0" maximum:"86400"`
 	Ref     string `json:"ref,omitempty" maxLength:"200" doc:"The window the time belongs to"`
 	At      string `json:"at" format:"date-time"`
@@ -105,9 +106,21 @@ type SharedChild struct {
 	ChildID     string         `json:"childId"`
 	BankSeconds int64          `json:"bankSeconds" doc:"The whole bank, this device's entries up to ledgerSeq included"`
 	Ledger      []SharedLedger `json:"ledger" doc:"Last 3 days: what the child's other devices and parents changed. What was used on another device while this one was used too is left out, so the sum counts it once"`
+	Windows     []SharedWindow `json:"windows" doc:"The windows the entries of the last 3 days name, and the temporary windows of that time"`
 	Usage       []SharedUsage  `json:"usage" doc:"Last 3 days"`
 	Chores      []ChoreStatus  `json:"chores" doc:"Last 8 days"`
 	Request     *RequestStatus `json:"request,omitempty"`
+}
+
+// SharedWindow is a window that the rules for now may no longer list, or that another device has. All
+// time used from its start to its end counts in it.
+type SharedWindow struct {
+	Ref          string    `json:"ref"`
+	Start        time.Time `json:"start"`
+	End          time.Time `json:"end"`
+	Mode         string    `json:"mode" enum:"unlimited,time_limited,no_access,pause"`
+	LimitMinutes int       `json:"limitMinutes,omitempty"`
+	Stopped      bool      `json:"stopped,omitempty" doc:"A temporary window that ended early, with the time granted in it"`
 }
 
 // SharedState lets every device count a child's time from all their devices.
@@ -176,10 +189,21 @@ func sharedState(ctx context.Context, d *Deps, dev string) (*SharedState, error)
 	if err := d.DB.QueryRowContext(ctx, `SELECT coalesce(max(device_seq), 0) FROM time_ledger WHERE device_id = ?`, dev).Scan(&out.LedgerSeq); err != nil {
 		return nil, err
 	}
+	lib, err := v1.LoadLibrary(ctx, d.DB, nil, false)
+	if err != nil {
+		return nil, err
+	}
+	var zone string
+	if err := d.DB.QueryRowContext(ctx, `SELECT timezone FROM device WHERE id = ?`, dev).Scan(&zone); err != nil {
+		return nil, err
+	}
 	now := d.Now().UTC()
 	sinceDay := now.AddDate(0, 0, -3).Format(time.DateOnly)
 	for id := range kids {
-		c := SharedChild{ChildID: id}
+		c := SharedChild{ChildID: id, Windows: []SharedWindow{}}
+		if _, err = v1.SettleBank(ctx, d.DB, lib, id, now); err != nil {
+			return nil, err
+		}
 		if c.BankSeconds, err = v1.BankSeconds(ctx, d.DB, id); err != nil {
 			return nil, err
 		}
@@ -190,6 +214,13 @@ func sharedState(ctx context.Context, d *Deps, dev string) (*SharedState, error)
 		c.Ledger = []SharedLedger{}
 		for _, u := range policy.Shared(changes, dev) {
 			c.Ledger = append(c.Ledger, SharedLedger{u.Kind, u.Ref, u.Seconds, entity.Timestamp(u.At)})
+		}
+		known, err := v1.KnownWindows(ctx, d.DB, lib, id, v1.ZoneOf(zone), changes, now)
+		if err != nil {
+			return nil, err
+		}
+		for _, w := range known {
+			c.Windows = append(c.Windows, SharedWindow{w.Ref, w.Start, w.End, w.Mode, int(w.Limit / 60), w.Stopped})
 		}
 		if c.Usage, err = rows(ctx, d.DB, func(v *SharedUsage) []any { return []any{&v.Day, &v.Package, &v.Seconds, &v.DeviceID, &v.System} },
 			`SELECT u.day, u.package_name, u.seconds, u.device_id, `+devices.PartOfSystem+` FROM usage_daily u LEFT JOIN app a ON a.package_name = u.package_name
@@ -422,12 +453,13 @@ func registerAgent(api huma.API, d *Deps, tags []string) {
 			if err != nil {
 				return nil, err
 			}
-			r, err := d.DB.ExecContext(ctx, `DELETE FROM temp_window WHERE id = ? AND child_id IN (SELECT child_id FROM device_assignment_child WHERE device_id = ?
-				UNION SELECT default_child_id FROM device_assignment WHERE device_id = ?)`, in.ID, dev, dev)
+			kids, err := childrenOf(ctx, d.DB, dev)
 			if err != nil {
 				return nil, err
 			}
-			if n, _ := r.RowsAffected(); n > 0 {
+			if ended, err := v1.EndTemp(ctx, d.DB, in.ID, slices.Collect(maps.Keys(kids)), d.Now()); err != nil {
+				return nil, err
+			} else if ended {
 				audit(ctx, d, dev, "child.temp_window_ended", nil)
 				d.Changed(ctx, "child", "")
 			}

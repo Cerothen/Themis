@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -19,27 +20,25 @@ func TestOnce(t *testing.T) {
 	list := []Used{
 		used("a", "w", 0, 10), used("a", "w", 10, 20), used("a", "w", 40, 50),
 		used("b", "w", 5, 15), used("b", "extra/w", 15, 45), // 5 to 20 and 40 to 45 were used on a too
-		used("c", "w", 18, 25), // all of it on a or b
-		used("c", "other", 0, 10),
+		used("c", "w", 18, 25),    // all of it on a or b
+		used("c", "other", 0, 10), // on a too, in another window
 	}
 	for _, first := range []string{"", "a", "b", "c"} {
-		if got := total(Once(list, first)); got != 60 { // 0 to 50, and 10 in the other window
-			t.Errorf("first %q: %d minutes, want 60", first, got)
+		if got := total(Once(list, first)); got != 50 {
+			t.Errorf("first %q: %d minutes, want 50", first, got)
 		}
 	}
 	if list[3].Seconds != 600 {
 		t.Error("the list itself changed")
 	}
 	// What each device adds to its own time makes the same 50 minutes.
-	for device, own := range map[string]int64{"a": 30, "b": 40, "c": 7} {
+	for device, own := range map[string]int64{"a": 30, "b": 40, "c": 17} {
 		var others int64
 		for _, u := range Shared(list, device) {
-			if u.Ref != "other" {
-				others += u.Seconds / 60
-			}
+			others += u.Seconds
 		}
-		if own+others != 50 {
-			t.Errorf("%s: %d own and %d of others", device, own, others)
+		if own+others/60 != 50 {
+			t.Errorf("%s: %d own and %d of others", device, own, others/60)
 		}
 	}
 	// One device alone is never cut, though rounding makes its entries touch.
@@ -47,18 +46,11 @@ func TestOnce(t *testing.T) {
 	if got := Once(alone, ""); got[0].Seconds != 16 || got[1].Seconds != 16 {
 		t.Error(got)
 	}
-	// A grant keeps the totals in steps of ten minutes, and a parent's entries whole.
-	granted := Shared(append(list, Used{Kind: "granted", Ref: "w", Seconds: 600, At: t0}), "c")
-	n := 0
-	for _, u := range granted {
-		if u.Kind == "used" && u.Ref == "w" {
-			n++
-		}
-		if u.Kind == "granted" && u.Seconds != 600 {
-			t.Error(u)
-		}
-	}
-	if n < 3 {
-		t.Errorf("%d steps: %v", n, granted)
+	// Used time comes in steps of five minutes, for its order matters, and what was withdrawn or granted whole.
+	steps := Shared([]Used{used("a", "w", 0, 1), used("a", "w", 4, 5), used("a", "w", 5, 6), {Kind: "withdrawn", Ref: "w", Seconds: 60, At: t0}, {Kind: "withdrawn", Ref: "w", Seconds: 60, At: t0}}, "b")
+	want := []Used{{Kind: "used", Ref: "w", Seconds: 120, At: t0.Add(5 * time.Minute)}, {Kind: "used", Ref: "w", Seconds: 60, At: t0.Add(6 * time.Minute)},
+		{Kind: "withdrawn", Ref: "w", Seconds: 60, At: t0}, {Kind: "withdrawn", Ref: "w", Seconds: 60, At: t0}}
+	if !slices.Equal(steps, want) {
+		t.Error(steps)
 	}
 }

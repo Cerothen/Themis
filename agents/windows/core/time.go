@@ -6,6 +6,7 @@ import (
 
 	"github.com/Cerothen/themis/agents/windows/api"
 	"github.com/Cerothen/themis/agents/windows/rules"
+	"github.com/Cerothen/themis/shared/screentime"
 )
 
 // Everything in this file expects a.mu to be held.
@@ -26,7 +27,7 @@ func (a *Agent) record(child, kind string, seconds int64, ref string) {
 	a.s.Ledger = keep
 	// Seconds of the same window not sent yet go into one entry, which carries the time of the last.
 	if n := len(keep); kind == rules.Used && n > 0 {
-		if l := &keep[n-1]; l.Seq > a.s.Uploaded && !a.sending && l.Kind == kind && l.ChildID == child && l.Ref == ref && l.Seconds < 300 && now.Sub(l.At) < 5*time.Minute && now.After(l.At) {
+		if l := &keep[n-1]; l.Seq > a.s.Uploaded && !a.sending && !a.edge(l.At, now) && l.Kind == kind && l.ChildID == child && l.Ref == ref && l.Seconds < 300 && now.Sub(l.At) < 5*time.Minute && now.After(l.At) {
 			a.s.Seq--
 			l.Seconds += seconds
 			l.At = now
@@ -38,8 +39,12 @@ func (a *Agent) record(child, kind string, seconds int64, ref string) {
 	a.dirty = true
 }
 
+func (a *Agent) edge(after, until time.Time) bool {
+	p := a.policy()
+	return p != nil && p.Edge(after, until)
+}
+
 // entries is a child's time: this computer's, and the totals from their other devices and parents.
-// Granted time left unused has lapsed, and gives way to a later window.
 func (a *Agent) entries(child string) []rules.Entry {
 	var out []rules.Entry
 	for _, e := range a.s.Ledger {
@@ -55,10 +60,15 @@ func (a *Agent) entries(child string) []rules.Entry {
 	for _, l := range a.s.Shared.Child(child).Ledger {
 		out = append(out, rules.Entry{ChildID: child, Kind: l.Kind, Seconds: max(l.Seconds, 0), Ref: l.Ref, At: l.At})
 	}
-	if a.rules != nil {
-		if c := a.rules.Child(child); c != nil {
-			return rules.Lapse(c, a.s.Temp, out, a.Now(), a.zone())
-		}
+	return out
+}
+
+// known are the windows that the server tells besides those of the rules.
+func (a *Agent) known(child string) []screentime.Window {
+	var out []screentime.Window
+	for _, w := range a.s.Shared.Child(child).Windows {
+		out = append(out, screentime.Window{Ref: w.Ref, Start: w.Start, End: w.End, Limited: w.Mode == rules.TimeLimited, Unlimited: w.Mode == rules.Unlimited,
+			Limit: int64(w.LimitMinutes) * 60, Stopped: w.Stopped})
 	}
 	return out
 }
@@ -94,57 +104,13 @@ func (a *Agent) usedOn(child, day string) map[string]int64 {
 	return out
 }
 
-// bankStep gives back drawn time that wasn't used when a window ends, and draws more while a
-// window runs on banked time. It reports whether the ledger changed.
-func (a *Agent) bankStep(p *rules.Policy) bool {
-	if p.Child == nil {
-		return false
-	}
-	child, before := p.Child.ID, a.s.Seq
-	if l := a.s.Last; l != nil && (p.Slot == nil || l.Child != child || l.Slot.Ref != p.Slot.Ref) {
-		// Another of the child's devices may still be in this window; only its end settles it.
-		if mine := a.entries(l.Child); (l.Child == child || !p.Now.Before(l.Slot.End)) && !rules.Settled(&l.Slot, mine) {
-			var profile *rules.EarningProfile
-			if c := a.rules.Child(l.Child); c != nil {
-				if e, ok := c.Earnings[l.Slot.EarningID]; ok {
-					profile = &e
-				}
-			}
-			// Banked time that an iPhone let the child use while the agent didn't run.
-			if owed := min(rules.OverBy(&l.Slot, mine), rules.PlannedBank(&l.Slot, mine, profile, a.allowance(l.Child, l.Slot.Ref), a.bank(l.Child))); owed > 0 {
-				a.record(l.Child, rules.BankSpent, owed, l.Slot.Ref)
-				mine = a.entries(l.Child)
-			}
-			a.record(l.Child, rules.Banked, rules.UnusedDraw(&l.Slot, mine, profile), l.Slot.Ref)
-		}
-	}
-	a.s.Last = nil
-	if p.Slot != nil && p.Slot.Mode == rules.TimeLimited {
-		a.s.Last = &lastWindow{child, *p.Slot}
-	}
-	if p.Slot != nil {
-		mine := a.entries(child)
-		n := rules.BankToSpend(p.Slot, mine, rules.PlannedBank(p.Slot, mine, p.Earning(), a.allowance(child, p.Slot.Ref), a.bank(child)), p.DailyRemaining)
-		a.record(child, rules.BankSpent, n, p.Slot.Ref)
-	}
-	return a.s.Seq != before
-}
-
-// allowance is the banked time the child chose to use in a window.
-func (a *Agent) allowance(child, ref string) int64 {
-	if a.s.BankRef == child+"|"+ref {
-		return a.s.BankUse
-	}
-	return 0
-}
-
 // overuse tells parents once per window that a child went past a limit because devices that were
 // offline could not see each other's time. Balances stay at 0.
 func (a *Agent) overuse(p *rules.Policy) {
 	if p.Child == nil || p.Slot == nil || a.s.Overuse == p.Child.ID+"|"+p.Slot.Ref {
 		return
 	}
-	if over := rules.OverBy(p.Slot, a.entries(p.Child.ID)); over >= 60 {
+	if over := p.OverBy(); over >= 60 {
 		a.s.Overuse = p.Child.ID + "|" + p.Slot.Ref
 		a.event(api.Event{Type: "overuse", ChildID: p.Child.ID, Seconds: over})
 	}

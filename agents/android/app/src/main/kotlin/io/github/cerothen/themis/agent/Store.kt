@@ -29,10 +29,6 @@ import java.time.Instant
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
-/** The window a child was last in, so its unused banked time can be returned when it ends. */
-@Serializable
-data class LastWindow(val childId: String, val ref: String, val segment: Segment)
-
 /** The store page is open for one app until [until] (epoch ms) after a parent approved it. */
 @Serializable
 data class InstallWindow(val childId: String?, val packageName: String, val until: Long)
@@ -201,9 +197,6 @@ class Store(private val context: Context) {
     /** Highest ledger seq the server has accepted. */
     var uploadedSeq: Long by long()
     var nextSeq: Long by long(1)
-    var lastWindow: LastWindow? by JsonFile("last_window.json", LastWindow.serializer().nullable, null)
-    /** Banked time the child chose to use in a window: "child|ref|seconds". */
-    var bankChoice: String? by text()
     /** The window ("child|ref") the bank question was last shown for, so it is asked once. */
     var bankAsked: String? by text()
     /** The window ("child|ref") whose overuse was last reported. */
@@ -274,11 +267,17 @@ class Store(private val context: Context) {
         played = played.filter { it.childId != child } + Played(child, ref, (playedIn(child, ref) + key).takeLast(1000))
     }
 
-    /** Adds a window, in place of the child's others. */
+    /** Adds a window, in place of the child's others. Time used in one that began still counts. */
     @Synchronized
     fun addLocalTemp(w: LocalTempWindow) {
         val now = java.time.Instant.now()
-        localTemp = localTemp.filter { it.childId != w.childId && Segment.parseInstant(it.endsAt) > now } + w
+        localTemp = localTemp.mapNotNull {
+            when {
+                it.childId != w.childId || Segment.parseInstant(it.endsAt) <= now -> it
+                Segment.parseInstant(it.startsAt) >= now -> null
+                else -> it.copy(endsAt = now.toString(), stopped = true)
+            }
+        } + w
     }
 
     @Synchronized

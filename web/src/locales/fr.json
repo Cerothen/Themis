@@ -835,6 +835,8 @@
       "earned": "Gagné",
       "banked": "Mis en réserve",
       "bank_spent": "Pris dans la réserve",
+      "withdrawn": "Retiré de la réserve",
+      "returned": "Remis en réserve",
       "granted": "Accordé",
       "expired": "Expiré",
       "taken": "Retiré",

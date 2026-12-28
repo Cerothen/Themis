@@ -202,6 +202,7 @@ type TempWindow struct {
 	EarningAllowed bool
 	AllowBank      bool
 	Starts, Ends   time.Time
+	Stopped        bool // ended early; it only still matters for the time used in it
 }
 
 // Input is everything one resolution needs.

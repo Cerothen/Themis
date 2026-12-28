@@ -116,7 +116,6 @@ function ChildCard({ child, devices }: { child: Schemas['ChildLive']; devices: S
   const adjustable = active.some((d) => d.os !== 'ios' && can('devices.command', d.id));
   const access = accessOf(child, devices);
   const usual = child.usualSeconds;
-  const bank = Math.max(child.bankSeconds - Math.max(0, ...devices.map((d) => d.now?.bankedSeconds ?? 0)), 0);
   const give = useMutation({
     mutationFn: () => unwrap(api.POST('/api/v1/children/{id}/time', { params: { path: { id: child.id } }, body: { target: 'now', seconds: GIFT } })),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['live'] }); notifications.show({ message: t('common.saved'), color: 'green' }); },
@@ -132,7 +131,7 @@ function ChildCard({ child, devices }: { child: Schemas['ChildLive']; devices: S
         {devices.length === 0 && <Text size="sm" c="dimmed">{t('live.idle')}</Text>}
         {devices.map((d) => <Line key={d.id} label={d.name}>{d.now?.appLabel || d.now?.package || t('devState.awake')}</Line>)}
         {access && <TimeLeft access={access} />}
-        <Line label={t('live.bank')}>{fmt.duration(bank)}</Line>
+        <Line label={t('live.bank')}>{fmt.duration(child.bankSeconds)}</Line>
         <Line label={t('live.today')}>{fmt.duration(child.todaySeconds)}{usual > 0 && <Text span size="sm" c="dimmed"> · {t('live.usual', { time: fmt.duration(usual) })}</Text>}</Line>
         {child.tempUntil && <Badge color="yellow" variant="light">{t('live.temp', { mode: t(`kid.mode.${child.tempMode ?? 'unlimited'}`), when: fmt.time(child.tempUntil) })}</Badge>}
         <Group gap={4} mt="auto">

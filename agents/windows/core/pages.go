@@ -543,7 +543,7 @@ func (p *pages) view(session uint32, key string) *view {
 	entries := a.entries(c.ID)
 	shared := a.s.Shared.Child(c.ID)
 	used := a.usedOn(c.ID, d.Today)
-	t := &day{Paused: d.Paused, Reason: d.Reason, Remaining: d.Total}
+	t := &day{Paused: d.Paused, Reason: d.Reason, Remaining: d.Remaining}
 	v.Day = t
 	if d.Slot != nil {
 		if !d.Slot.Extra {
@@ -607,7 +607,7 @@ func (p *pages) view(session uint32, key string) *view {
 	}
 	t.Earned = max(t.Earned, 0)
 	v.Earn = d.Earning() != nil
-	v.Bank = &banking{Seconds: d.Free, Usable: rules.UsesBank(d.Slot) && !d.Paused, Planned: d.Planned, Added: d.Added, Left: d.Banked}
+	v.Bank = &banking{Seconds: d.Free, Usable: d.UsesBank(), Planned: d.Planned, Added: d.Added, Left: d.Banked}
 	if e := d.Earning(); e != nil {
 		v.Bank.EarnCap, v.Bank.Earnable = e.MaxMinutesPerWindow*60, rules.Earnable(d.Slot, e, entries)
 	}
@@ -912,18 +912,22 @@ func (p *pages) do(ctx context.Context, name, key string, in action, out map[str
 		a.mu.Unlock()
 		poke(a.send)
 	case "bank":
-		if child == nil || d.Slot == nil || !rules.UsesBank(d.Slot) {
+		if child == nil {
 			return errNo
 		}
 		a.mu.Lock()
-		// Less than nothing puts back what isn't drawn yet.
-		if d = a.policy(); d == nil || d.Child == nil || d.Child.ID != child.ID || !rules.UsesBank(d.Slot) {
-			a.mu.Unlock()
+		defer a.mu.Unlock()
+		// Less than nothing puts back what isn't used yet, which is possible at any time.
+		if d = a.policy(); d == nil || d.Child == nil || d.Child.ID != child.ID || d.Slot == nil || in.Seconds > 0 && !d.UsesBank() {
 			return errNo
 		}
-		n := d.Added - d.Planned + min(max(d.Planned+in.Seconds, 0), d.Planned+d.Free)
-		a.s.BankRef, a.s.BankUse, a.s.BankAsked, a.dirty = child.ID+"|"+d.Slot.Ref, n, child.ID+"|"+d.Slot.Ref, true
-		a.mu.Unlock()
+		if in.Seconds > 0 {
+			a.record(child.ID, rules.Withdrawn, min(in.Seconds, d.Free), d.Slot.Ref)
+		} else {
+			a.record(child.ID, rules.Returned, min(-in.Seconds, d.Planned), d.Slot.Ref)
+		}
+		a.s.BankAsked, a.dirty = child.ID+"|"+d.Slot.Ref, true
+		poke(a.send)
 	case "askapp":
 		p.mu.Lock()
 		b := p.block
@@ -1076,8 +1080,13 @@ func (p *pages) doAdmin(ctx context.Context, name, key string, in action, child 
 		}
 		now := a.Now().UTC().Truncate(time.Second)
 		err := set(func() {
-			// It takes the place of the child's others.
-			a.s.Temp = slices.DeleteFunc(a.s.Temp, func(w rules.TempWindow) bool { return w.ChildID == child.ID })
+			// It takes the place of the child's others. Time used in one that began still counts.
+			a.s.Temp = slices.DeleteFunc(a.s.Temp, func(w rules.TempWindow) bool { return w.ChildID == child.ID && !w.StartsAt.Before(now) })
+			for i := range a.s.Temp {
+				if w := &a.s.Temp[i]; w.ChildID == child.ID && w.EndsAt.After(now) {
+					w.EndsAt, w.Stopped = now, true
+				}
+			}
 			a.s.Temp = append(a.s.Temp, rules.TempWindow{ID: uuid.NewString(), ChildID: child.ID, Mode: in.Mode, LimitMinutes: min(max(in.Limit, 0), 1440), EarningAllowed: in.Earn, AllowBank: in.Bank,
 				StartsAt: now, EndsAt: now.Add(time.Duration(in.Minutes) * time.Minute)})
 		})

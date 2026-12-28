@@ -2,8 +2,11 @@ package rules
 
 import (
 	"path"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/Cerothen/themis/shared/screentime"
 )
 
 // Why something is blocked.
@@ -106,23 +109,24 @@ type Policy struct {
 	Slot    *Slot
 	Paused  bool
 
-	// Remaining is the tighter of the first two, without banked time that is only set aside. Total
-	// has it added: it is what every page, notice and bar shows as time left.
-	WindowRemaining, DailyRemaining, Remaining, Total *int64
+	// Remaining is the tighter of the first two: what every page, notice and bar shows as time left.
+	WindowRemaining, DailyRemaining, Remaining *int64
 
-	// Planned is banked time set aside for this window and not drawn yet, which the child can put
-	// back. Free is what is in the bank besides. Added is all they added to this window, and Banked
-	// how much of Total comes from the bank; it is used last.
+	// Planned is what is left of the banked time that the child withdrew, on any device; it can be put
+	// back. Free is what is in the bank. Added is all they withdrew, and Banked how much of Remaining
+	// comes from the bank; it is used last.
 	Planned, Free, Added, Banked int64
 
-	// UsedOfTotal is what the child used so far of the time that Total is the rest of.
+	// UsedOfTotal is what the child used so far of the time that Remaining is the rest of.
 	UsedOfTotal int64
 
 	// Reason is why apps that follow the schedule are blocked right now; empty when they may run.
 	Reason string
 
-	used map[string]int64
-	apps map[string]App
+	used    map[string]int64
+	apps    map[string]App
+	windows []screentime.Window
+	account *screentime.Account
 }
 
 // Input is what a decision needs.
@@ -139,9 +143,10 @@ type Input struct {
 	UsedToday map[string]int64
 	Apps      map[string]App
 	Local     []TempWindow
-	// Bank is the child's bank, and Allowance what they chose to use of it in the window with a ref.
-	Bank      int64
-	Allowance func(ref string) int64
+	// Known are the windows that the server tells besides those of the bundle.
+	Known []screentime.Window
+	// Bank is the balance of the child's bank, as [Bank] tells it.
+	Bank int64
 	// WindowsOnly leaves out granted time that outlasts its window.
 	WindowsOnly bool
 }
@@ -155,47 +160,39 @@ func Decide(in Input) *Policy {
 	if p.Rules == nil {
 		p.Rules = &in.Bundle.NoChild
 	}
-	es := in.Entries
-	if p.Child == nil || in.WindowsOnly {
+	p.Slot = At(p.Rules, in.Now, in.Zone, in.Local)
+	p.windows = windows(p.Rules, in.Now, in.Zone, in.Local, in.Known)
+	es := plain(in.Entries)
+	if p.Child == nil {
 		es = nil
 	}
-	p.Slot = At(p.Rules, in.Now, in.Zone, in.Local, es)
+	p.account = screentime.Replay(p.windows, es, in.Now)
 	p.Paused = in.Paused || in.Account.Exempt || (p.Slot != nil && p.Slot.Mode == Pause)
 	if p.Child != nil {
-		if p.Slot != nil {
-			p.WindowRemaining = Remaining(p.Slot, in.Entries)
+		// Granted time goes on after its window wherever the child has no access otherwise, but not
+		// over a temporary window.
+		if g, ok := p.account.Extra(); ok && !in.WindowsOnly && p.Slot != nil && p.Slot.Mode == NoAccess && !strings.HasPrefix(p.Slot.Ref, "temp/") {
+			ref := ExtraRef + g.Ref
+			p.Slot = &Slot{Ref: ref, Extra: true, Segment: Segment{Start: p.Slot.Start, End: g.Ends, Mode: TimeLimited, WindowRef: ref}}
+		}
+		if p.Slot != nil && p.Slot.Mode == TimeLimited {
+			p.WindowRemaining = ptr(p.account.Left(p.Slot.Ref))
 		}
 		if n := p.Rules.Int("time.daily_limit_minutes", 0); n > 0 {
-			p.DailyRemaining = ptr(DailyRemaining(n, p.Today, in.Zone, in.Entries))
+			left, _ := p.account.Day(n, p.Today, in.Zone, es)
+			p.DailyRemaining = &left
 		}
+		p.Planned, p.Added, p.Free = p.account.Pool, p.account.Withdrawn, max(in.Bank+p.account.Unsettled(es), 0)
 	}
-	for _, r := range []*int64{p.WindowRemaining, p.DailyRemaining} {
-		if r != nil && (p.Remaining == nil || *r < *p.Remaining) {
-			p.Remaining = r
-		}
+	switch w, d := p.WindowRemaining, p.DailyRemaining; {
+	case w != nil && (d == nil || *w <= *d):
+		p.Remaining, p.UsedOfTotal = w, p.account.Used[strings.TrimPrefix(p.Slot.Ref, ExtraRef)]
+	case d != nil:
+		p.Remaining = d
+		_, p.UsedOfTotal = p.account.Day(0, p.Today, in.Zone, es)
 	}
-	p.Total, p.Free = p.Remaining, max(in.Bank, 0)
-	if p.Child != nil && p.Slot != nil {
-		profile := p.Earning()
-		if in.Allowance != nil && !p.Paused {
-			p.Planned = PlannedBank(p.Slot, in.Entries, profile, in.Allowance(p.Slot.Ref), in.Bank)
-		}
-		p.Free -= p.Planned
-		p.Added = p.Planned + Drawn(p.Slot, in.Entries, profile)
-		if p.WindowRemaining != nil {
-			p.Total = ptr(*p.WindowRemaining + p.Planned)
-			if p.DailyRemaining != nil {
-				p.Total = ptr(min(*p.Total, *p.DailyRemaining))
-			}
-			p.Banked = min(p.Planned+UnusedDraw(p.Slot, in.Entries, profile), *p.Total)
-		}
-	}
-	switch {
-	case p.Total == nil:
-	case p.WindowRemaining != nil && *p.Total == *p.WindowRemaining+p.Planned:
-		p.UsedOfTotal = UsedIn(p.Slot, in.Entries)
-	default:
-		p.UsedOfTotal = UsedOn(p.Today, in.Zone, in.Entries)
+	if p.WindowRemaining != nil && !p.Slot.Extra {
+		p.Banked = min(p.Planned, *p.Remaining)
 	}
 	switch {
 	case p.Paused:
@@ -213,6 +210,73 @@ func Decide(in Input) *Policy {
 		p.Reason = DailyLimit
 	}
 	return p
+}
+
+// Counts reports whether the child's time has to be noted, also where nothing limits it now.
+func (p *Policy) Counts() bool {
+	return p.Child != nil && !p.Paused && (p.Remaining != nil || p.account.Counts())
+}
+
+// Pots are what time is paid from, in this order: what is left of the window's own, granted time,
+// and withdrawn banked time. All use counts in every window that covers it.
+type Pots struct {
+	Windows     []Pot     `json:"windows"`
+	Granted     int64     `json:"granted"`
+	GrantedEnds time.Time `json:"grantedEnds"` // without use until then
+	Banked      int64     `json:"banked"`
+	BankedEnds  time.Time `json:"bankedEnds"`
+}
+
+// Pot is the time of one limited window.
+type Pot struct {
+	Ref   string    `json:"ref"`
+	Start time.Time `json:"start"`
+	End   time.Time `json:"end"`
+	Left  int64     `json:"left"`
+}
+
+// Pots tells them for the windows that have not ended.
+func (p *Policy) Pots() Pots {
+	out := Pots{Windows: []Pot{}, Banked: p.account.Pool, BankedEnds: p.account.PoolEnds}
+	for _, w := range p.windows {
+		if !w.Limited || !w.End.After(p.Now) {
+			continue
+		}
+		left, ok := p.account.Own[w.Ref]
+		if !ok { // it hasn't begun
+			left = w.Limit
+		}
+		out.Windows = append(out.Windows, Pot{w.Ref, w.Start, w.End, left + p.account.Added[w.Ref]})
+	}
+	for _, g := range p.account.Grants {
+		if g.Left > 0 {
+			out.Granted, out.GrantedEnds = out.Granted+g.Left, g.Ends
+		}
+	}
+	return out
+}
+
+// OverBy is the seconds used past the limit of the window that applies: devices that were offline
+// could not see each other's time.
+func (p *Policy) OverBy() int64 { return p.account.Over[p.Slot.Ref] }
+
+// Edge reports whether a window begins or ends after one moment and not after another. Time used
+// before and after it has to stay apart.
+func (p *Policy) Edge(after, until time.Time) bool {
+	in := func(t time.Time) bool { return t.After(after) && !t.After(until) }
+	return slices.ContainsFunc(p.windows, func(w screentime.Window) bool { return in(w.Start) || in(w.End) })
+}
+
+// UsesBank reports whether the child may withdraw banked time now. A server that doesn't tell
+// whole windows can't take note of it either.
+func (p *Policy) UsesBank() bool {
+	return p.Child != nil && !p.Paused && p.Slot != nil && p.Slot.Mode == TimeLimited && p.Slot.AllowBank &&
+		!slices.ContainsFunc(p.Child.Segments, func(s Segment) bool { return s.WindowStart.IsZero() })
+}
+
+// OffersBank reports whether to ask the child how much banked time to use.
+func (p *Policy) OffersBank() bool {
+	return p.UsesBank() && !daily0(p.DailyRemaining) && *p.WindowRemaining <= 120 && p.Planned == 0 && p.Free > 0
 }
 
 // SignInOnly reports that nobody is signed in and the device only offers sign-in.
@@ -274,7 +338,7 @@ func (p *Policy) Verdict(a App) Verdict {
 		return Verdict{}
 	}
 	if a.Essential {
-		return Verdict{Counted: p.Remaining != nil && p.Reason == "" && p.UsesTime(a)}
+		return Verdict{Counted: p.Counts() && p.Reason == "" && p.UsesTime(a)}
 	}
 	if p.SignInOnly() {
 		return Verdict{Reason: NoChild}
@@ -301,7 +365,7 @@ func (p *Policy) Verdict(a App) Verdict {
 		return Verdict{Reason: AppLimit, Source: &r.Source}
 	}
 	if p.Reason == "" {
-		return Verdict{Counted: p.Remaining != nil && p.UsesTime(a)}
+		return Verdict{Counted: p.Counts() && p.UsesTime(a)}
 	}
 	if p.Reason == NoAccessNow && a.in(p.Rules.WindowGroups[p.Slot.SoftwareGroup]) {
 		return Verdict{}

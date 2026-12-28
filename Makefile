@@ -31,6 +31,7 @@ openapi:
 	cd web && npm run gen:api
 
 test:
+	cd shared/screentime && go vet ./... && go test ./...
 	cd server && go vet ./... && go test ./...
 	cd web && npm run typecheck && npm test
 

@@ -4,6 +4,7 @@ go 1.26.12
 
 require (
 	filippo.io/age v1.4.0
+	github.com/Cerothen/themis/shared/screentime v0.0.0
 	github.com/SherClockHolmes/webpush-go v1.4.0
 	github.com/alexedwards/argon2id v1.0.0
 	github.com/alexedwards/scs/sqlite3store v0.0.0-20261119174900-ed2e92329119
@@ -133,3 +134,5 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 )
+
+replace github.com/Cerothen/themis/shared/screentime => ../shared/screentime

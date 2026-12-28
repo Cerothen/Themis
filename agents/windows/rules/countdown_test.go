@@ -36,7 +36,10 @@ func TestLastFiveMinutes(t *testing.T) {
 	} {
 		b := child(nil, c.segments[0])
 		b.Children[0].Segments = c.segments
-		got := Ends(Input{Bundle: b, Child: &b.Children[0], Now: at.Add(time.Duration(c.after) * time.Minute), Zone: time.UTC, Entries: c.entries, Bank: c.bank, Allowance: func(string) int64 { return c.bank }}, 300)
+		if c.bank > 0 {
+			c.entries = append(c.entries, Entry{Kind: Withdrawn, Seconds: c.bank, Ref: limited.WindowRef, At: at})
+		}
+		got := Ends(Input{Bundle: b, Child: &b.Children[0], Now: at.Add(time.Duration(c.after) * time.Minute), Zone: time.UTC, Entries: c.entries}, 300)
 		if (got == nil) != (c.want == nil) || got != nil && *got != *c.want {
 			t.Errorf("%s: %+v, want %+v", name, got, c.want)
 		}

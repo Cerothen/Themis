@@ -10,7 +10,7 @@ type NowReport struct {
 	ChildID          string   `json:"childId,omitempty" doc:"Who is using the tablet; empty when no one is"`
 	State            string   `json:"state" enum:"screen_off,choose_child,no_rules,paused,locked,limited,unlimited,released"`
 	RemainingSeconds *int64   `json:"remainingSeconds,omitempty" minimum:"0" doc:"Time left in the current limited window, with the banked time the child added"`
-	BankedSeconds    int64    `json:"bankedSeconds,omitempty" minimum:"0" doc:"How much of it is set aside from the bank, and still part of the bank's balance"`
+	BankedSeconds    int64    `json:"bankedSeconds,omitempty" minimum:"0" doc:"How much of it the child took from the bank; the balance no longer holds it"`
 	UsedSeconds      *int64   `json:"usedSeconds,omitempty" minimum:"0" doc:"What was used so far of the time that remainingSeconds is the rest of"`
 	Package          string   `json:"package,omitempty" maxLength:"255" doc:"App in front"`
 	Away             bool     `json:"away,omitempty" doc:"Another user account of the device is on its screen"`
@@ -24,7 +24,7 @@ type DeviceNow struct {
 	ChildID          string   `json:"childId,omitempty"`
 	State            string   `json:"state"`
 	RemainingSeconds *int64   `json:"remainingSeconds,omitempty"`
-	BankedSeconds    int64    `json:"bankedSeconds,omitempty" doc:"How much of the time left is set aside from the bank, and still part of the bank's balance"`
+	BankedSeconds    int64    `json:"bankedSeconds,omitempty" doc:"How much of the time left the child took from the bank; the balance no longer holds it"`
 	UsedSeconds      *int64   `json:"usedSeconds,omitempty" doc:"What was used so far of the time that remainingSeconds is the rest of. Missing from older apps"`
 	Package          string   `json:"package,omitempty"`
 	AppLabel         string   `json:"appLabel,omitempty"`

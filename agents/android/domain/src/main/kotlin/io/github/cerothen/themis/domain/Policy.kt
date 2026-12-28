@@ -57,10 +57,10 @@ class Policy(
     /** This app while it can be the home screen: its time then shows like that of any other home screen. */
     private val ownHome: String? = null,
     private val system: (String) -> Boolean = { false },
-    /** The child's bank. */
-    val bank: Long = 0,
-    /** Seconds of it that the child chose to use in the window with this ref. */
-    bankAllowance: (String) -> Long = { 0 },
+    /** The balance of the child's bank, as [TimeAccount.bank] tells it. */
+    private val bank: Long = 0,
+    /** The windows that the server tells besides those of the bundle. */
+    private val known: List<TimeWindow> = emptyList(),
 ) {
     val child: ChildRules? = childId?.let(bundle::child)
 
@@ -71,18 +71,29 @@ class Policy(
     val signInOnly: Boolean = child == null && rules.text("device.no_child_access", "sign_in_only") != "unrestricted"
 
     val today: LocalDate = now.atZone(zone).toLocalDate()
-    val slot: Slot? = Timeline.at(rules, now, zone, localTemp, if (child == null) emptyList() else entries)
+    private val account = TimeAccount.replay(Timeline.windows(rules, now, zone, localTemp, known), if (child == null) emptyList() else entries, now)
+
+    /**
+     * Granted time goes on after its window wherever the child has no access otherwise, but not
+     * over a temporary window, which has rules of its own.
+     */
+    val slot: Slot? = Timeline.at(rules, now, zone, localTemp)?.let { s ->
+        account.extra()?.takeIf { child != null && s.mode == Mode.NO_ACCESS && !s.temporary }?.let {
+            val ref = Slot.EXTRA + it.ref
+            Slot(Segment(s.startsAt.toString(), it.ends.toString(), Mode.TIME_LIMITED, windowRef = ref), s.startsAt, it.ends, ref, extra = true)
+        } ?: s
+    }
 
     /** Paused by the override PIN, a command or a temporary pause window. */
     val paused: Boolean = paused || slot?.mode == Mode.PAUSE
 
     /** Seconds left in the current window, or null when it has no limit. */
-    val windowRemaining: Long? = if (child == null) null else slot?.let { TimeAccount.remaining(it, entries) }
+    val windowRemaining: Long? = slot?.takeIf { child != null && it.mode == Mode.TIME_LIMITED }?.let { account.left(it.ref) }
 
     private val dailyLimit = if (child == null) 0 else rules.int("time.daily_limit_minutes")
 
     /** Seconds left of the whole day's limit, or null without one. */
-    val dailyRemaining: Long? = if (dailyLimit == 0) null else TimeAccount.dailyRemaining(dailyLimit, today, zone, entries)
+    val dailyRemaining: Long? = if (dailyLimit == 0) null else account.dayLeft(dailyLimit, today, zone, entries)
 
     /** The earning profile of the current window, when answers earn time now. */
     val earning: EarningProfile? = slot?.segment?.takeIf { child != null && !this.paused && it.earningAllowed }?.let { s ->
@@ -90,35 +101,46 @@ class Policy(
         child?.earnings?.get(s.earningId) ?: child?.earnings?.values?.firstOrNull()
     }
 
-    /** The tighter of the two, or null when nothing limits the child now. Without banked time that is only set aside: see [totalSeconds]. */
+    /** The tighter of the two, or null when nothing limits the child now. This is what every page, notice and bar shows as time left. */
     val remainingSeconds: Long? = listOfNotNull(windowRemaining, dailyRemaining).minOrNull()
 
-    /** Banked time set aside for this window and not drawn yet. The child can still put it back. */
-    val plannedBank: Long = if (child == null || this.paused) 0 else TimeAccount.planned(slot, entries, earning, slot?.let { bankAllowance(it.ref) } ?: 0, bank)
+    /** What is left of the banked time that the child withdrew, on any device. It can be put back. */
+    val plannedBank: Long = if (child == null) 0 else account.pool
 
-    /** What is in the bank and not set aside for this window. */
-    val freeBank: Long = (bank - plannedBank).coerceAtLeast(0)
+    /** What is in the bank. */
+    val freeBank: Long = if (child == null) 0 else (bank + account.unsettled(entries)).coerceAtLeast(0)
 
-    /** Banked time the child added to this window so far, used or not. */
-    val bankAdded: Long = plannedBank + if (child == null || slot == null) 0 else TimeAccount.drawn(slot, entries, earning)
+    /** All the banked time they withdrew, used or not. */
+    val bankAdded: Long = if (child == null) 0 else account.withdrawn
 
-    private val windowTotal: Long? = windowRemaining?.plus(plannedBank)
+    /** How much of [remainingSeconds] comes from the bank; it is used last. */
+    val bankedSeconds: Long = if (windowRemaining == null || slot?.extra == true) 0 else minOf(plannedBank, remainingSeconds ?: 0)
 
-    /** All the time the child has now, with the banked time they added. This is what every page, notice and bar shows as time left. */
-    val totalSeconds: Long? = listOfNotNull(windowTotal, dailyRemaining).minOrNull()
+    /** Whether the child may withdraw banked time now. A server that doesn't tell whole windows can't take note of it either. */
+    val usesBank: Boolean = child != null && !this.paused && slot?.mode == Mode.TIME_LIMITED && slot.segment.allowBank && child.segments.none { it.windowStart == null }
 
-    /** How much of [totalSeconds] comes from the bank; it is used last. */
-    val bankedSeconds: Long = if (child == null || slot == null) 0 else minOf(plannedBank + TimeAccount.unusedDraw(slot, entries, earning), totalSeconds ?: 0)
+    /** Whether to ask the child how much banked time to use: little time left and something in the bank. */
+    fun offersBank(soonSeconds: Long = 120): Boolean = usesBank && dailyRemaining != 0L && (windowRemaining ?: 0) <= soonSeconds && plannedBank == 0L && freeBank > 0
 
-    /** What the child used so far of the time that [totalSeconds] is the rest of. */
-    val usedOfRemaining: Long = when {
-        totalSeconds == null -> 0
-        totalSeconds == windowTotal -> TimeAccount.used(slot!!, entries)
+    /** What the child used so far of the time that [remainingSeconds] is the rest of. */
+    val usedOfRemaining: Long = when (remainingSeconds) {
+        null -> 0
+        windowRemaining -> account.used(slot!!.ref)
         else -> TimeAccount.usedOn(today, zone, entries)
     }
 
-    /** Whether foreground time must be recorded in the ledger now. */
-    val counting: Boolean = remainingSeconds != null
+    /** Whether foreground time must be recorded in the ledger now, also where nothing limits it. */
+    val counting: Boolean = child != null && !this.paused && (remainingSeconds != null || account.counts)
+
+    /** Seconds used past the limit of the window: devices that were offline could not see each other's time. */
+    val overBy: Long = slot?.let { account.over(it.ref) } ?: 0
+
+    /**
+     * The ledger change that takes back [seconds] earned in this window: never more than is left of
+     * them in the bank, or in the window for a profile whose time cannot be kept.
+     */
+    fun revoked(seconds: Long): Pair<LedgerKind, Long> =
+        if (earning?.bankable != false) LedgerKind.REVOKED to minOf(seconds, freeBank) else LedgerKind.REVOKED_WINDOW to minOf(seconds, account.added(slot?.ref ?: ""))
 
     /** Why apps that follow the schedule are blocked right now, or null when they may run. */
     val blockReason: BlockReason? = when {
@@ -201,14 +223,12 @@ class Policy(
 
     /**
      * When apps that follow the schedule get blocked, if that is at most [within] seconds away.
-     * Unlike [totalSeconds] it knows that a window can end before its time is used up, and that
+     * Unlike [remainingSeconds] it knows that a window can end before its time is used up, and that
      * another may follow it.
      */
     fun ending(within: Long): Ending? {
-        val ref = slot?.ref
-        if (child == null || paused || blockReason != null || ref == null) return null
-        // The banked time the child added counts as drawn already.
-        var p = if (plannedBank > 0) after(0, LedgerEntry(LedgerKind.BANK_SPENT, plannedBank, ref, child.id, 0, now.toString())) else this
+        if (child == null || paused || blockReason != null) return null
+        var p = this
         var gone = 0L
         // Each round goes to the next thing that ends.
         repeat(10) {
@@ -227,7 +247,7 @@ class Policy(
 
     /** The same rules [seconds] later, with one more entry. */
     private fun after(seconds: Long, entry: LedgerEntry) =
-        Policy(bundle, childId, now.plusSeconds(seconds), zone, entries + entry, essential, usedToday = usedToday, localTemp = localTemp)
+        Policy(bundle, childId, now.plusSeconds(seconds), zone, entries + entry, essential, usedToday = usedToday, localTemp = localTemp, known = known)
 
     companion object {
         /** Minutes-remaining marks at which the child is warned. */

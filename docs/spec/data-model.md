@@ -27,7 +27,7 @@ Learning: `game` (built-in and custom; `arcade` is the kind of the active versio
 
 ## Time
 
-`time_ledger` holds every change of a child's time: `used`, `earned`, `banked`, `bank_spent`, `granted`, `expired`, `taken`, `chore`, `revoked`, `revoked_window`, the window it belongs to, and the device with its sequence number (none for rows the server writes). `temp_window`, `time_request`, `app_request`.
+`time_ledger` holds every change of a child's time: `used`, `earned`, `banked`, `bank_spent`, `withdrawn`, `returned`, `granted`, `expired`, `taken`, `chore`, `revoked`, `revoked_window`, the window it belongs to, and the device with its sequence number (none for rows the server writes). `temp_window`, `time_request`, `app_request`.
 
 ## What was collected
 

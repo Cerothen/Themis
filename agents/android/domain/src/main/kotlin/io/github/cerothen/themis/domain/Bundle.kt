@@ -94,6 +94,9 @@ data class Segment(
     val windowRef: String,
     val holidayId: String = "",
     val source: Source? = null,
+    /** The whole window, whatever lies over it. Servers from before 2026-12-28 don't tell. */
+    val windowStart: String? = null,
+    val windowEnd: String? = null,
 ) {
     val startsAt: Instant by lazy { parseInstant(start) }
     val endsAt: Instant by lazy { parseInstant(end) }

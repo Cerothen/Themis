@@ -388,8 +388,7 @@ class AgentService : Service(), Commands.Host {
             accessibilityGoneAt = SystemClock.elapsedRealtime() + 540_000
             scope.launch(Dispatchers.IO) { runCatching { SelfHelp.accessibility(this@AgentService) }.onFailure { DebugLog.w(TAG, "accessibility", it) } }
         }
-        var policy = e.policy()
-        if (policy != null && !policy.paused && e.bankStep(policy)) policy = e.policy()
+        val policy = e.policy()
         // The child, the rules, the lockout state or a pause changed: the VPN and location may too.
         val now = Triple(s.rules, e.childId(), Lockout.state(s))
         val scopeNow = Triple(now, WakePush.keep(this), policy?.paused == true) // the VPN leaves the push app out
@@ -435,7 +434,7 @@ class AgentService : Service(), Commands.Host {
                 "${if (policy?.paused == true) ", paused" else ""}, app ${fg ?: "unknown"}${if (blockedNow) " blocked" else ""}${when (use) { Use.SURE -> ""; Use.DOUBT -> ", not touched for a while"; Use.LEFT -> ", left alone" }}${if (counted) ", counting" else ""}"
         }
         if (policy != null) e.noteOveruse(policy)
-        val remaining = policy?.totalSeconds
+        val remaining = policy?.remainingSeconds
         // A new window starts its own countdown.
         if (policy?.slot?.ref == lastRef) Policy.warningsCrossed(lastRemaining, remaining).lastOrNull()?.let(notices::minutesLeft)
         lastRemaining = remaining
@@ -508,7 +507,7 @@ class AgentService : Service(), Commands.Host {
             policy.remainingSeconds != null -> "limited"
             else -> "unlimited"
         }
-        val remaining = policy?.totalSeconds?.takeIf { state == "limited" }?.coerceAtLeast(0)
+        val remaining = policy?.remainingSeconds?.takeIf { state == "limited" }?.coerceAtLeast(0)
         val loud = volume.now().takeIf { app.client.takesVolume && DeviceUsers.inFront(this) }
         val now = NowReport(child, state, remaining, fg?.takeIf { it != packageName }, true.takeIf { !DeviceUsers.inFront(this) },
             policy?.plannedBank?.takeIf { remaining != null && it > 0 && app.client.takesBanked },
@@ -572,7 +571,7 @@ class AgentService : Service(), Commands.Host {
         val ref = policy?.slot?.ref ?: return
         val key = "${policy.childId}|$ref"
         // Nobody is there to answer; the page would also end the game.
-        if (!screenOn || use != Use.SURE || app.store.bankAsked == key || !app.enforcer.offersBank(policy)) return
+        if (!screenOn || use != Use.SURE || app.store.bankAsked == key || !policy.offersBank()) return
         app.store.bankAsked = key
         MainActivity.open(this, Page.BANK)
         notices.offerBank()

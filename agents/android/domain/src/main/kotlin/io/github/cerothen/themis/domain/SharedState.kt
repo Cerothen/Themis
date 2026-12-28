@@ -32,12 +32,16 @@ data class SharedChild(
     val usage: List<SharedUsage> = emptyList(),
     val chores: List<ChoreStatus> = emptyList(),
     val request: RequestStatus? = null,
+    val windows: List<SharedWindow> = emptyList(),
 ) {
     /** The other devices' and parents' changes, as ledger entries to add to this device's own. */
-    fun entries(): List<LedgerEntry> = ledger.mapNotNull { l ->
+    val entries: List<LedgerEntry> by lazy { ledger.mapNotNull { l ->
         val kind = runCatching { LedgerKind.valueOf(l.kind.uppercase()) }.getOrNull() ?: return@mapNotNull null
         LedgerEntry(kind, l.seconds.coerceAtLeast(0), l.ref, childId, 0, l.at)
-    }
+    } }
+
+    /** Windows that the rules here may not list: of earlier days, and of the child's other devices. */
+    val known: List<TimeWindow> by lazy { windows.map { TimeWindow(it.ref, Segment.parseInstant(it.start), Segment.parseInstant(it.end), it.mode, it.limitMinutes * 60L, stopped = it.stopped) } }
 
     /** The other devices' foreground seconds per package on [day]. */
     fun usageOn(day: String): Map<String, Long> =
@@ -50,6 +54,10 @@ data class SharedChild(
 
 @Serializable
 data class SharedLedger(val kind: String, val ref: String, val seconds: Long, val at: String)
+
+/** [stopped] is a temporary window that ended early. */
+@Serializable
+data class SharedWindow(val ref: String, val start: String, val end: String, val mode: Mode, val limitMinutes: Int = 0, val stopped: Boolean = false)
 
 @Serializable
 data class SharedUsage(

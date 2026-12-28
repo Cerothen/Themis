@@ -3,8 +3,10 @@ package v1
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -14,6 +16,7 @@ import (
 	"github.com/Cerothen/themis/server/internal/entity"
 	"github.com/Cerothen/themis/server/internal/ids"
 	"github.com/Cerothen/themis/server/internal/policy"
+	"github.com/Cerothen/themis/shared/screentime"
 )
 
 // ChildTime is a child's bank and what they used today.
@@ -29,13 +32,13 @@ type TimeChange struct {
 	Target  string `json:"target" enum:"now,bank" doc:"now: the current window (outside a limited window, apps unlock for that long); bank: the child's bank"`
 }
 
-// BankSeconds is a child's bank: earned and banked time and chore rewards, less what was spent
-// or revoked.
+// BankSeconds is a child's bank: earned and banked time and chore rewards, less what was spent,
+// withdrawn or revoked.
 // Balances never go below zero.
 func BankSeconds(ctx context.Context, q entity.Querier, childID string) (int64, error) {
 	var n int64
-	err := q.QueryRowContext(ctx, `SELECT coalesce(sum(CASE WHEN kind IN ('earned', 'banked', 'chore') THEN seconds
-		WHEN kind IN ('bank_spent', 'expired', 'revoked') THEN -seconds ELSE 0 END), 0) FROM time_ledger WHERE child_id = ?`, childID).Scan(&n)
+	err := q.QueryRowContext(ctx, `SELECT coalesce(sum(CASE WHEN kind IN ('earned', 'banked', 'chore', 'returned') THEN seconds
+		WHEN kind IN ('bank_spent', 'withdrawn', 'expired', 'revoked') THEN -seconds ELSE 0 END), 0) FROM time_ledger WHERE child_id = ?`, childID).Scan(&n)
 	return max(n, 0), err
 }
 
@@ -51,32 +54,169 @@ func (d *Deps) currentSegment(ctx context.Context, child, device string) (seg po
 	if device == "" && d.Devices != nil {
 		device, _ = d.Devices.DeviceFor(ctx, child)
 	}
-	_, seg, extra, ok = d.governing(ctx, child, device)
-	return seg, extra, ok
+	g, ok := d.governing(ctx, child, device)
+	return g.seg, g.extra, ok
 }
 
-// governing is currentSegment with all the rules it comes from.
-func (d *Deps) governing(ctx context.Context, child, device string) (e policy.Effective, seg policy.Segment, extra, ok bool) {
+// governed is what decides about a child's time on a device now.
+type governed struct {
+	policy.Effective
+	seg     policy.Segment
+	extra   bool // seg has ended, and time granted in it still runs
+	account *screentime.Account
+	changes []policy.Used
+}
+
+func (d *Deps) governing(ctx context.Context, child, device string) (g governed, ok bool) {
 	if device == "" {
-		return e, seg, false, false
+		return g, false
 	}
-	in, _, err := LoadInput(ctx, d.DB, nil, device, child, d.Now(), false)
+	now := d.Now()
+	in, _, err := LoadInput(ctx, d.DB, nil, device, child, now, false)
 	if err != nil {
-		return e, seg, false, false
+		return g, false
 	}
-	if e, err = policy.Resolve(d.Spec, in); err != nil {
-		return e, seg, false, false
+	if g.Effective, err = policy.Resolve(d.Spec, in); err != nil {
+		return g, false
 	}
-	if seg, ok = e.Extra(d.Now(), func(s policy.Segment) int64 { return d.grantedLeft(ctx, child, &e, s) }); ok {
-		return e, seg, true, true
+	if g.changes, err = onceUsed(ctx, d.DB, child, now.Add(-screentime.Reach)); err != nil {
+		return g, false
 	}
-	seg, ok = e.At(d.Now())
-	return e, seg, false, ok
+	known, err := KnownWindows(ctx, d.DB, in.Library, child, ZoneOf(in.Device.Timezone), g.changes, now)
+	if err != nil {
+		return g, false
+	}
+	g.account = g.Account(plain(known), g.changes, now)
+	g.seg, g.extra, ok = g.Governs(g.account, now)
+	return g, ok
+}
+
+// ZoneOf is a time zone by its name, or UTC.
+func ZoneOf(name string) *time.Location {
+	if l, err := time.LoadLocation(name); err == nil {
+		return l
+	}
+	return time.UTC
+}
+
+// KnownWindow is a window in which something was noted.
+type KnownWindow struct {
+	screentime.Window
+	Mode string
+}
+
+func plain(known []KnownWindow) []screentime.Window {
+	out := make([]screentime.Window, len(known))
+	for i, w := range known {
+		out[i] = w.Window
+	}
+	return out
+}
+
+// KnownWindows are the windows in which something was noted lately and the temporary ones of that
+// time, also those that ended early. The rules for now no longer list them, but time used in
+// other windows counts in them.
+func KnownWindows(ctx context.Context, q entity.Querier, lib policy.Library, child string, loc *time.Location, changes []policy.Used, now time.Time) ([]KnownWindow, error) {
+	temp, err := loadTemp(ctx, q, child, now.Add(-screentime.Reach), "")
+	if err != nil {
+		return nil, err
+	}
+	var out []KnownWindow
+	for _, t := range temp {
+		out = append(out, KnownWindow{t.Known(), t.Mode})
+	}
+	seen := map[string]bool{}
+	for _, c := range changes {
+		ref := strings.TrimPrefix(c.Ref, screentime.ExtraRef)
+		if seen[ref] {
+			continue
+		}
+		seen[ref] = true
+		if w, mode, ok := policy.Known(lib, ref, loc); ok {
+			out = append(out, KnownWindow{w, mode})
+		}
+	}
+	return out, nil
+}
+
+// SettleBank notes when withdrawn time went back to the child's bank because nobody used a device
+// for a while. What a device sends late can change that, so the notes of the last days are made
+// anew when they are no longer right.
+func SettleBank(ctx context.Context, db *sql.DB, lib policy.Library, child string, now time.Time) (changed bool, err error) {
+	changes, err := onceUsed(ctx, db, child, now.Add(-screentime.Reach))
+	if err != nil || !slices.ContainsFunc(changes, func(c policy.Used) bool { return c.Kind == screentime.Withdrawn || c.Ref == screentime.AutoRef }) {
+		return false, err
+	}
+	// Always the same zone for all of the child's devices, so that they agree.
+	var zone string
+	if err := db.QueryRowContext(ctx, `SELECT d.timezone FROM time_ledger t JOIN device d ON d.id = t.device_id WHERE t.child_id = ? ORDER BY t.occurred_at DESC LIMIT 1`, child).Scan(&zone); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, err
+	}
+	known, err := KnownWindows(ctx, db, lib, child, ZoneOf(zone), changes, now)
+	if err != nil {
+		return false, err
+	}
+	since := now.Add(-screentime.Settled)
+	type note struct {
+		at string
+		n  int64
+	}
+	var is, want []note
+	for _, c := range changes {
+		if c.Kind == screentime.Returned && c.Ref == screentime.AutoRef && c.At.After(since) {
+			is = append(is, note{entity.Timestamp(c.At), c.Seconds})
+		}
+	}
+	for _, r := range screentime.Replay(plain(known), policy.Entries(changes), now).Returns {
+		if r.At.After(since) {
+			want = append(want, note{entity.Timestamp(r.At), r.Seconds})
+		}
+	}
+	if slices.Equal(is, want) {
+		return false, nil
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM time_ledger WHERE child_id = ? AND kind = 'returned' AND window_ref = ? AND occurred_at > ?`, child, screentime.AutoRef, entity.Timestamp(since)); err != nil {
+		return false, err
+	}
+	for _, w := range want {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO time_ledger (id, child_id, kind, seconds, window_ref, occurred_at) VALUES (?, ?, 'returned', ?, ?, ?)`, ids.New(), child, w.n, screentime.AutoRef, w.at); err != nil {
+			return false, err
+		}
+	}
+	return true, tx.Commit()
+}
+
+// SettleBanks does [SettleBank] for every child who withdrew something lately.
+func (d *Deps) SettleBanks(ctx context.Context) error {
+	now := d.Now()
+	kids, err := query(ctx, d, func(v *string) []any { return []any{v} },
+		`SELECT DISTINCT child_id FROM time_ledger WHERE occurred_at > ? AND kind = 'withdrawn'`, entity.Timestamp(now.Add(-screentime.Reach)))
+	if err != nil || len(kids) == 0 {
+		return err
+	}
+	lib, err := LoadLibrary(ctx, d.DB, nil, false)
+	if err != nil {
+		return err
+	}
+	for _, child := range kids {
+		changed, err := SettleBank(ctx, d.DB, lib, child, now)
+		if err != nil {
+			return err
+		}
+		if changed && d.Hub != nil {
+			d.Hub.NotifyDevices("time.changed")
+		}
+	}
+	return nil
 }
 
 // access is what a child may do now, for the dashboard: on the device they use or used last, else
-// on the first of theirs. The time left leaves out banked time only set aside on a device, which
-// the device itself tells.
+// on the first of theirs.
 func (d *Deps) access(ctx context.Context, child string) (mode string, left, used *int64) {
 	var device, zone string
 	if d.DB.QueryRowContext(ctx, `SELECT d.id, d.timezone FROM device d LEFT JOIN device_now n ON n.device_id = d.id AND n.child_id = ?1
@@ -84,31 +224,28 @@ func (d *Deps) access(ctx context.Context, child string) (mode string, left, use
 		ORDER BY n.state <> 'screen_off' DESC, n.reported_at DESC, d.id LIMIT 1`, child).Scan(&device, &zone) != nil {
 		return "", nil, nil
 	}
-	now := d.Now()
-	if l, err := time.LoadLocation(zone); err == nil {
-		now = now.In(l)
-	}
-	e, seg, extra, ok := d.governing(ctx, child, device)
+	g, ok := d.governing(ctx, child, device)
 	if !ok {
 		return "", nil, nil
 	}
-	if seg.Mode == "no_access" && !extra {
+	if g.seg.Mode == "no_access" && !g.extra {
 		return "no_access", nil, nil
-	}
-	changes, err := d.timeChanges(ctx, child, now.AddDate(0, 0, -2))
-	if err != nil {
-		return "", nil, nil
 	}
 	tight := func(l, u int64) {
 		if left == nil || l < *left {
 			left, used = &l, &u
 		}
 	}
-	if extra || seg.Mode == "time_limited" {
-		tight(policy.TimeLeft(seg, extra, append(e.Later(seg, now), changes...), now))
+	if g.seg.Mode == "time_limited" {
+		ref := g.seg.WindowRef
+		if g.extra {
+			ref = screentime.ExtraRef + ref
+		}
+		tight(g.account.Left(ref), g.account.Used[g.seg.WindowRef])
 	}
-	if n, _ := e.Settings["time.daily_limit_minutes"].Value.(float64); n > 0 && seg.Mode != "pause" { // numbers from JSON
-		tight(policy.DayLeft(int(n), changes, now))
+	if n, _ := g.Settings["time.daily_limit_minutes"].Value.(float64); n > 0 && g.seg.Mode != "pause" { // numbers from JSON
+		l := ZoneOf(zone)
+		tight(g.account.Day(int(n), d.Now().In(l).Format(time.DateOnly), l, policy.Entries(g.changes)))
 	}
 	switch {
 	case left == nil:
@@ -119,19 +256,9 @@ func (d *Deps) access(ctx context.Context, child string) (mode string, left, use
 	return "time_limited", left, used
 }
 
-// grantedLeft is what remains of the time granted in a window.
-func (d *Deps) grantedLeft(ctx context.Context, child string, e *policy.Effective, s policy.Segment) int64 {
-	changes, err := d.timeChanges(ctx, child, s.Start.AddDate(0, 0, -1))
-	if err != nil {
-		return 0
-	}
-	return policy.GrantedLeft(s, append(e.Later(s, d.Now()), changes...), d.Now())
-}
-
-// timeChanges are the entries about windows since a moment, with time used on two devices at once
-// counted once.
-func (d *Deps) timeChanges(ctx context.Context, child string, since time.Time) ([]policy.Used, error) {
-	list, err := TimeChanges(ctx, d.DB, child, since)
+// onceUsed are [TimeChanges] with time used on two devices at once counted once.
+func onceUsed(ctx context.Context, db *sql.DB, child string, since time.Time) ([]policy.Used, error) {
+	list, err := TimeChanges(ctx, db, child, since)
 	return policy.Once(list, ""), err
 }
 

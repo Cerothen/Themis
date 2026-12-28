@@ -3,7 +3,6 @@ package policy
 import (
 	"cmp"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -11,49 +10,42 @@ type stretch struct{ from, to int64 }
 
 // Once counts time that a child used on several devices at the same moment only once: what a device
 // used while another did loses those seconds. The device first keeps all of its own, then the others
-// by their id. An entry stands for the seconds that end at its time, and stays when nothing is left
+// by their id, whatever window each was in. An entry stands for the seconds that end at its time, and stays when nothing is left
 // of it, for it still says when the child used something. The order of the list stays too.
 func Once(list []Used, first string) []Used {
 	out := slices.Clone(list)
-	windows := map[string]map[string][]int{} // by window and device
+	used := map[string][]int{} // by device
 	for i, u := range out {
-		if u.Kind != "used" || u.Device == "" {
-			continue
+		if u.Kind == "used" && u.Device != "" {
+			used[u.Device] = append(used[u.Device], i)
 		}
-		ref := strings.TrimPrefix(u.Ref, "extra/")
-		if windows[ref] == nil {
-			windows[ref] = map[string][]int{}
-		}
-		windows[ref][u.Device] = append(windows[ref][u.Device], i)
 	}
-	for _, used := range windows {
-		if len(used) < 2 {
-			continue
+	if len(used) < 2 {
+		return out
+	}
+	devices := make([]string, 0, len(used))
+	for d := range used {
+		devices = append(devices, d)
+	}
+	slices.SortFunc(devices, func(a, b string) int {
+		if a == first || b == first {
+			return cmp.Compare(btoi(b == first), btoi(a == first))
 		}
-		devices := make([]string, 0, len(used))
-		for d := range used {
-			devices = append(devices, d)
-		}
-		slices.SortFunc(devices, func(a, b string) int {
-			if a == first || b == first {
-				return cmp.Compare(btoi(b == first), btoi(a == first))
+		return cmp.Compare(a, b)
+	})
+	var taken []stretch // in order, none touching another
+	for _, d := range devices {
+		own := make([]stretch, 0, len(used[d]))
+		for _, i := range used[d] {
+			u := &out[i]
+			s := stretch{u.At.Unix() - u.Seconds, u.At.Unix()}
+			own = append(own, s)
+			at, _ := slices.BinarySearchFunc(taken, s.from, func(t stretch, from int64) int { return cmp.Compare(t.to, from) })
+			for ; at < len(taken) && taken[at].from < s.to; at++ {
+				u.Seconds -= max(min(taken[at].to, s.to)-max(taken[at].from, s.from), 0)
 			}
-			return cmp.Compare(a, b)
-		})
-		var taken []stretch // in order, none touching another
-		for _, d := range devices {
-			own := make([]stretch, 0, len(used[d]))
-			for _, i := range used[d] {
-				u := &out[i]
-				s := stretch{u.At.Unix() - u.Seconds, u.At.Unix()}
-				own = append(own, s)
-				at, _ := slices.BinarySearchFunc(taken, s.from, func(t stretch, from int64) int { return cmp.Compare(t.to, from) })
-				for ; at < len(taken) && taken[at].from < s.to; at++ {
-					u.Seconds -= max(min(taken[at].to, s.to)-max(taken[at].from, s.from), 0)
-				}
-			}
-			taken = join(append(taken, own...))
 		}
+		taken = join(append(taken, own...))
 	}
 	return out
 }
@@ -78,11 +70,9 @@ func join(all []stretch) []stretch {
 	return out
 }
 
-// Shared are the totals per window that a device adds to its own entries: all other devices' and the
-// parents'. After time was granted they are per 10 minutes, for that ends when the device isn't used
-// for a while.
+// Shared is what a device adds to its own entries: all other devices' and the parents'. What comes
+// often is summed up over 5 minutes, for it matters in what order and in which windows time was used.
 func Shared(list []Used, device string) []Used {
-	granted := slices.ContainsFunc(list, func(u Used) bool { return u.Kind == "granted" })
 	type key struct {
 		ref, kind string
 		step      int64
@@ -93,12 +83,10 @@ func Shared(list []Used, device string) []Used {
 		if u.Device == device {
 			continue
 		}
-		k := key{ref: u.Ref, kind: u.Kind}
-		if granted {
-			k.step = u.At.Unix() / int64(10*time.Minute/time.Second)
-		}
+		// Time ends at its entry, so 11:00:00 still belongs to what was before it.
+		k := key{ref: u.Ref, kind: u.Kind, step: (u.At.Unix() - 1) / int64(5*time.Minute/time.Second)}
 		i, ok := at[k]
-		if !ok {
+		if !ok || !slices.Contains([]string{"used", "earned", "bank_spent"}, u.Kind) {
 			at[k] = len(out)
 			out = append(out, Used{Kind: u.Kind, Ref: u.Ref, Seconds: u.Seconds, At: u.At})
 			continue
@@ -108,7 +96,7 @@ func Shared(list []Used, device string) []Used {
 			out[i].At = u.At
 		}
 	}
-	slices.SortFunc(out, func(a, b Used) int {
+	slices.SortStableFunc(out, func(a, b Used) int {
 		return cmp.Or(cmp.Compare(a.Ref, b.Ref), cmp.Compare(a.Kind, b.Kind), a.At.Compare(b.At))
 	})
 	return out

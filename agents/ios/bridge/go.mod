@@ -5,6 +5,7 @@ go 1.26.0
 require github.com/Cerothen/themis/agents/windows v0.0.0
 
 require (
+	github.com/Cerothen/themis/shared/screentime v0.0.0 // indirect
 	github.com/coder/websocket v1.8.16 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/miekg/dns v1.1.74 // indirect
@@ -22,3 +23,5 @@ tool (
 	golang.org/x/mobile/cmd/gobind
 	golang.org/x/mobile/cmd/gomobile
 )
+
+replace github.com/Cerothen/themis/shared/screentime => ../../../shared/screentime

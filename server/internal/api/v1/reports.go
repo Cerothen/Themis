@@ -262,7 +262,7 @@ func registerReports(api huma.API, d *Deps) {
 				}
 				r.Ledger["used"] = 0
 				for _, child := range in.ChildIDs {
-					list, err := d.timeChanges(ctx, child, since)
+					list, err := onceUsed(ctx, d.DB, child, since)
 					if err != nil {
 						return nil, err
 					}

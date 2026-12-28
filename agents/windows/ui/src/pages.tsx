@@ -23,7 +23,7 @@ export function Ask({ ask, onDone }: { ask: NonNullable<View['ask']>; onDone: ()
   );
 }
 
-/** Take time out of the bank for this window, or put back what isn't used yet. */
+/** Take time out of the bank, or put back what isn't used yet. */
 export function Bank({ bank, onDone }: { bank: NonNullable<View['bank']>; onDone: () => void }) {
   const { go, busy, problem } = useSend();
   const change = (seconds: number) => void go('bank', { seconds }).then((ok) => ok && onDone());
@@ -31,21 +31,19 @@ export function Bank({ bank, onDone }: { bank: NonNullable<View['bank']>; onDone
     <div>
       <BankLines bank={bank} />
       {!bank.usable ? <p>{t('bank_not_now')}</p> : (
-        <>
-          <section>
-            <h2>{t('use_bank')}</h2>
-            {bank.seconds <= 0 ? <p>{t('bank_empty')}</p> : <><Minutes most={bank.seconds} busy={busy} action={t('use_it')} main onDone={change} /><p class="hint">{t('bank_hint')}</p></>}
-          </section>
-          {bank.planned > 0 && (
-            <section>
-              <h2>{t('bank_return')}</h2>
-              <Minutes most={bank.planned} busy={busy} action={t('bank_return_it')} onDone={(n) => change(-n)} />
-              <p class="hint">{t('bank_return_hint')}</p>
-            </section>
-          )}
-          <p class="problem">{problem}</p>
-        </>
+        <section>
+          <h2>{t('use_bank')}</h2>
+          {bank.seconds <= 0 ? <p>{t('bank_empty')}</p> : <><Minutes most={bank.seconds} busy={busy} action={t('use_it')} main onDone={change} /><p class="hint">{t('bank_hint')}</p></>}
+        </section>
       )}
+      {bank.planned > 0 && (
+        <section>
+          <h2>{t('bank_return')}</h2>
+          <Minutes most={bank.planned} busy={busy} action={t('bank_return_it')} onDone={(n) => change(-n)} />
+          <p class="hint">{t('bank_return_hint')}</p>
+        </section>
+      )}
+      <p class="problem">{problem}</p>
     </div>
   );
 }

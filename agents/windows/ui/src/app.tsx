@@ -24,7 +24,7 @@ function Home({ v, open }: { v: View; open: (page: string) => void }) {
         <div class="row wrap">
           {v.earn && <button class="main" onClick={() => void send('play', room())}>{t('earn_time')}</button>}
           {v.bank?.usable && v.bank.seconds > 0 && <button onClick={() => open('bank')}>{t('use_bank')}</button>}
-          {v.bank?.usable && v.bank.planned > 0 && <button onClick={() => open('bank')}>{t('bank_return')}</button>}
+          {!!v.bank && v.bank.planned > 0 && <button onClick={() => open('bank')}>{t('bank_return')}</button>}
           {v.ask && <button onClick={() => open('ask')}>{t('ask_time')}</button>}
         </div>
         {!!v.ask?.pending && <p class="hint">{t('ask_waiting', v.ask.pending)}</p>}

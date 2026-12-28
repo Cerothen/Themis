@@ -63,7 +63,7 @@ class PagesTest {
 
     private fun segment(mode: Mode, name: String) = Instant.now().truncatedTo(ChronoUnit.HOURS).let { now ->
         Segment(now.minusSeconds(3600).toString(), now.plusSeconds(7200).toString(), mode, 90, earningAllowed = true, earningId = "e", allowBank = true,
-            windowRef = "s/w/${LocalDate.now()}", source = Source("p", "School week", "s", name))
+            windowRef = "s/w/${LocalDate.now()}", windowStart = now.minusSeconds(3600).toString(), windowEnd = now.plusSeconds(7200).toString(), source = Source("p", "School week", "s", name))
     }
 
     private fun rules(mode: Mode = Mode.TIME_LIMITED, login: String = "default_child", lockout: LockoutConfig = LockoutConfig()): RulesBundle {
@@ -145,7 +145,7 @@ class PagesTest {
     fun bankedTimeCanBePutBackUntilItIsUsed() {
         val e = app.enforcer
         val ref = e.policy()!!.slot!!.ref
-        fun sums() = e.policy()!!.run { listOf(totalSeconds, freeBank, bankAdded, plannedBank) }
+        fun sums() = e.policy()!!.run { listOf(remainingSeconds, freeBank, bankAdded, plannedBank) }
         assertEquals(listOf<Long?>(5400, 1500, 0, 0), sums())
         e.changeBank("c1", ref, 1200)
         assertEquals(listOf<Long?>(6600, 300, 1200, 1200), sums())
@@ -153,11 +153,10 @@ class PagesTest {
         assertEquals(listOf<Long?>(6000, 900, 600, 600), sums())
         e.changeBank("c1", ref, 5000) // never more than the bank has
         assertEquals(listOf<Long?>(6900, 0, 1500, 1500), sums())
-        app.store.ledger = listOf(LedgerEntry(LedgerKind.USED, 5400, ref, "c1", 1, Instant.now().toString()))
-        assertTrue(e.bankStep(e.policy()!!))
-        assertEquals(listOf<Long?>(1500, 0, 1500, 1440), sums())
+        app.store.ledger += LedgerEntry(LedgerKind.USED, 5400, ref, "c1", 9, Instant.now().toString())
+        assertEquals(listOf<Long?>(1500, 0, 1500, 1500), sums())
         e.changeBank("c1", ref, -5000)
-        assertEquals(listOf<Long?>(60, 1440, 60, 0), sums())
+        assertEquals(listOf<Long?>(0, 1500, 0, 0), sums())
         e.changeBank("c1", "another window", 600)
         assertEquals(0L, e.policy()!!.plannedBank)
     }

@@ -2,7 +2,6 @@ package policy
 
 import (
 	"fmt"
-	"math"
 	"slices"
 	"sort"
 	"strings"
@@ -11,10 +10,13 @@ import (
 
 // Segment is one stretch of time governed by exactly one window. Segments
 // never overlap; a window clipped by a higher layer keeps its own limit and
-// window ref, so its limit applies to the part that is left.
+// window ref. All time used between WindowStart and WindowEnd counts towards the
+// limit, also while a higher window applies.
 type Segment struct {
 	Start          time.Time `json:"start"`
 	End            time.Time `json:"end"`
+	WindowStart    time.Time `json:"windowStart"`
+	WindowEnd      time.Time `json:"windowEnd"`
 	Mode           string    `json:"mode"` // unlimited, time_limited, no_access, pause
 	LimitMinutes   int       `json:"limitMinutes,omitempty"`
 	EarningAllowed bool      `json:"earningAllowed,omitempty"`
@@ -100,6 +102,17 @@ func at(day time.Time, hhmm string, loc *time.Location) (time.Time, error) {
 	return time.Date(day.Year(), day.Month(), day.Day(), h, m, 0, 0, loc), nil
 }
 
+// span is when a window that begins on day starts and ends; it may run past midnight.
+func span(day time.Time, w Window, loc *time.Location) (start, end time.Time, err error) {
+	if start, err = at(day, w.Start, loc); err != nil {
+		return
+	}
+	if end, err = at(day, w.End, loc); err == nil && !end.After(start) {
+		end, err = at(day.AddDate(0, 0, 1), w.End, loc)
+	}
+	return
+}
+
 // buildSegments lays the schedules out over the coming days and returns the
 // segments plus the ids of every Earning they use.
 func buildSegments(in Input, settings map[string]Value, layers []layerSchedule) ([]Segment, []string, error) {
@@ -131,23 +144,16 @@ func buildSegments(in Input, settings map[string]Value, layers []layerSchedule) 
 			day := first.AddDate(0, 0, d)
 			ws, idx, hol := windowsOn(in.Library, l.s, day)
 			for k, w := range ws {
-				start, err := at(day, w.Start, loc)
+				start, end, err := span(day, w, loc)
 				if err != nil {
 					return nil, nil, fmt.Errorf("schedule %s: %w", l.s.ID, err)
-				}
-				end, err := at(day, w.End, loc)
-				if err != nil {
-					return nil, nil, fmt.Errorf("schedule %s: %w", l.s.ID, err)
-				}
-				if !end.After(start) {
-					end, _ = at(day.AddDate(0, 0, 1), w.End, loc)
 				}
 				ref := fmt.Sprintf("%s/%d/%s", l.s.ID, idx[k], day.Format(time.DateOnly))
 				if idx[k] < 0 {
 					ref = fmt.Sprintf("%s/h:%s/%s", l.s.ID, hol, day.Format(time.DateOnly))
 				}
 				src := l.src
-				seg := Segment{Start: start, End: end, Mode: w.Mode, LimitMinutes: w.LimitMinutes, AllowBank: w.AllowBank,
+				seg := Segment{Start: start, End: end, WindowStart: start, WindowEnd: end, Mode: w.Mode, LimitMinutes: w.LimitMinutes, AllowBank: w.AllowBank,
 					LockStatusBar: w.LockStatusBar, SoftwareGroup: w.SoftwareGroup, WindowRef: ref, HolidayID: hol, Source: &src}
 				if w.EarningAllowed && w.Mode != "no_access" {
 					seg.EarningAllowed, seg.EarningID = true, w.EarningID
@@ -163,7 +169,7 @@ func buildSegments(in Input, settings map[string]Value, layers []layerSchedule) 
 	}
 	for i, t := range in.Temp {
 		mode := t.Mode
-		seg := Segment{Start: t.Starts, End: t.Ends, Mode: mode, LimitMinutes: t.LimitMinutes, AllowBank: t.AllowBank && mode == "time_limited",
+		seg := Segment{Start: t.Starts, End: t.Ends, WindowStart: t.Starts, WindowEnd: t.Ends, Mode: mode, LimitMinutes: t.LimitMinutes, AllowBank: t.AllowBank && mode == "time_limited",
 			WindowRef: "temp/" + t.ID}
 		if t.EarningAllowed && (mode == "unlimited" || mode == "time_limited") {
 			seg.EarningAllowed, seg.EarningID = true, override
@@ -227,6 +233,11 @@ func sweep(occ []occurrence, from, to time.Time, outside string, loc *time.Locat
 		}
 		out = append(out, s)
 	}
+	for i := range out {
+		if s := &out[i]; s.WindowStart.IsZero() { // outside every window
+			s.WindowStart, s.WindowEnd = s.Start, s.End
+		}
+	}
 	return out
 }
 
@@ -238,157 +249,6 @@ func (e Effective) At(t time.Time) (Segment, bool) {
 		}
 	}
 	return Segment{}, false
-}
-
-// Extra is the window whose granted time still goes on at t, after its end. left tells how many
-// granted seconds a window has left. Devices work this out by themselves in the same way.
-func (e Effective) Extra(t time.Time, left func(Segment) int64) (Segment, bool) {
-	now, ok := e.At(t)
-	// Time given in another limited window belongs to that one.
-	if !ok || strings.HasPrefix(now.WindowRef, "temp/") || slices.Contains([]string{"unlimited", "pause", "time_limited"}, now.Mode) {
-		return Segment{}, false
-	}
-	seen := map[string]bool{now.WindowRef: true}
-	for _, s := range slices.Backward(e.Segments) {
-		if s.Start.After(t) {
-			seen[s.WindowRef] = true // interrupted, not ended
-			continue
-		}
-		if !s.End.After(t) && s.Mode == "time_limited" && !seen[s.WindowRef] && t.Sub(s.End) < 24*time.Hour && left(s) > 0 {
-			return s, true
-		}
-		seen[s.WindowRef] = true
-	}
-	return Segment{}, false
-}
-
-// GrantedIdle is how long granted time may go unused before it ends.
-const GrantedIdle = 30 * time.Minute
-
-// Used is a change to a child's time. The kind "window" stands for a later window with so many
-// seconds of its own, see [Effective.Later].
-type Used struct {
-	Kind    string
-	Ref     string
-	Seconds int64
-	At      time.Time
-	Device  string // empty for a parent's
-}
-
-// Later are the windows with time of their own that began after s ended, up to t. Temporary ones
-// have rules of their own.
-func (e Effective) Later(s Segment, t time.Time) (out []Used) {
-	seen := map[string]bool{s.WindowRef: true}
-	for _, w := range e.Segments {
-		if w.Start.Before(s.End) || w.Start.After(t) || seen[w.WindowRef] || strings.HasPrefix(w.WindowRef, "temp/") {
-			continue
-		}
-		seen[w.WindowRef] = true
-		switch w.Mode {
-		case "time_limited":
-			out = append(out, Used{Kind: "window", Ref: w.WindowRef, Seconds: int64(w.LimitMinutes) * 60, At: w.Start})
-		case "unlimited":
-			out = append(out, Used{Kind: "window", Ref: w.WindowRef, Seconds: math.MaxInt64, At: w.Start})
-		}
-	}
-	return out
-}
-
-// GrantedLeft is what remains at t of the time granted in s, whose own time is used up first. It
-// ends when the device isn't used for GrantedIdle, and later windows' own time comes off it.
-func GrantedLeft(s Segment, changes []Used, t time.Time) int64 {
-	own := int64(s.LimitMinutes) * 60
-	var granted, after int64
-	var last time.Time
-	left := func() int64 { return max(min(granted, own+granted)-after, 0) }
-	idle := func(t time.Time) {
-		if !last.IsZero() && !t.Before(last.Add(GrantedIdle)) {
-			granted -= left()
-		}
-	}
-	changes = slices.Clone(changes)
-	slices.SortStableFunc(changes, func(a, b Used) int { return a.At.Compare(b.At) })
-	for _, c := range changes {
-		mine := strings.TrimPrefix(c.Ref, "extra/") == s.WindowRef
-		switch {
-		case c.Kind == "window":
-			idle(c.At)
-			granted -= min(left(), c.Seconds)
-		case c.Kind == "used": // in any window
-			idle(c.At.Add(-time.Duration(c.Seconds) * time.Second))
-			if c.Ref == s.WindowRef {
-				own -= c.Seconds
-			} else if mine {
-				after += c.Seconds
-			}
-			last = c.At
-		case c.Kind == "granted" && mine:
-			idle(c.At)
-			granted += c.Seconds
-			last = c.At
-		case mine && (c.Kind == "taken" || c.Kind == "revoked_window"):
-			own -= c.Seconds
-		}
-	}
-	idle(t)
-	return left()
-}
-
-// TimeLeft is what remains at t of the time in s with all that was added to it, and what was used.
-// extra is [Effective.Extra]'s: s has ended and only its granted time goes on.
-func TimeLeft(s Segment, extra bool, changes []Used, t time.Time) (left, used int64) {
-	granted := GrantedLeft(s, changes, t)
-	own := int64(s.LimitMinutes) * 60
-	var given, bank int64
-	for _, c := range changes {
-		if strings.TrimPrefix(c.Ref, "extra/") != s.WindowRef {
-			continue
-		}
-		switch c.Kind {
-		case "used":
-			used += c.Seconds
-			own -= c.Seconds
-		case "granted":
-			given += c.Seconds
-		case "bank_spent":
-			bank += c.Seconds
-		case "taken", "revoked_window":
-			own -= c.Seconds
-		}
-	}
-	switch {
-	case extra:
-		return granted, used
-	case own < 0 && granted == 0: // banked time is used last
-		return max(min(own+given, 0)+bank, 0), used
-	}
-	return max(own, 0) + granted + bank, used
-}
-
-// DayLeft is what remains at t of a limit for the whole day, and what was used. Only granted time
-// adds to it.
-func DayLeft(minutes int, changes []Used, t time.Time) (left, used int64) {
-	today := t.Format(time.DateOnly)
-	left = int64(minutes) * 60
-	for _, c := range changes {
-		day := c.Ref[strings.LastIndex(c.Ref, "/")+1:]
-		if _, err := time.Parse(time.DateOnly, day); err != nil { // a temporary window: the day it happened
-			day = c.At.In(t.Location()).Format(time.DateOnly)
-		}
-		if day != today {
-			continue
-		}
-		switch c.Kind {
-		case "used":
-			used += c.Seconds
-			left -= c.Seconds
-		case "taken":
-			left -= c.Seconds
-		case "granted":
-			left += c.Seconds
-		}
-	}
-	return max(left, 0), used
 }
 
 // EarningProfile is an Earning with its games expanded.

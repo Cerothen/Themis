@@ -28,7 +28,7 @@ A policy can also apply [only when triggered](policies.md#triggers), for example
 
 - **Apps, websites, phone numbers, hardware and Wi-Fi:** the links of all policies form one long list in the order above. The first group with a match decides: **Allow** or **Deny**, and for apps **On schedule**, **Always**, **Limit** or **Deny** ([what they mean](groups.md#software-groups)). Put an exception above the rule it is an exception to.
 - **What no group matches** follows the setting for the rest, such as *Apps not in any linked software group*. Leave it at allow and block a few things, or set it to block and allow a few things.
-- **Schedules:** the first policy that links any schedule supplies all of them. They aren't mixed with those of the next policy.
+- **Schedules:** those of all policies count together, in the order above. Where their windows overlap, the first one decides what is open, and time used counts in each of them ([Overlapping windows](time-and-bank.md#overlapping-windows)).
 - **A temporary window** beats every schedule, and a **pause** switches all rules off for a while ([Change the rules for a while](children.md#time)).
 
 ## What is never blocked

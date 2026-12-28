@@ -587,7 +587,7 @@ func (a *Agent) clickedThrough(child string, last rules.Answer) bool {
 		gained += x.Earned
 		a.s.Revoked = append(a.s.Revoked, x.ID)
 	}
-	kind, n := rules.Revoke(p.Slot, p.Earning(), gained, a.bank(child), a.entries(child))
+	kind, n := p.Revoke(gained)
 	a.record(child, kind, n, p.Slot.Ref)
 	a.event(api.Event{Type: "earning_revoked", ChildID: child, Seconds: n, Questions: len(bad)})
 	a.log.Info("clicked through games", "answers", len(bad), "revoked", n)

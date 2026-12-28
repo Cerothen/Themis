@@ -32,7 +32,7 @@ class Notices(private val ctx: Context) {
         val child = policy?.child
         val paused = policy?.paused == true
         val lockout = Lockout.state(app.store)
-        val left = policy?.totalSeconds
+        val left = policy?.remainingSeconds
         val detail = when {
             lockout == Lockout.State.RELEASED -> ctx.getString(R.string.notice_released)
             lockout == Lockout.State.LOCKED -> ctx.getString(R.string.notice_lockout)
@@ -51,7 +51,7 @@ class Notices(private val ctx: Context) {
         return builder(AgentApp.CH_STATUS, ctx.getString(R.string.notice_title), if (watched == null) usual else "$watched\n$usual")
             .apply {
                 if (policy?.earning != null) addAction(0, ctx.getString(R.string.earn_time), open(1, EarningActivity.intent(ctx)))
-                if (short && e.offersBank(policy, 15 * 60)) addAction(0, ctx.getString(R.string.use_bank), open(2, MainActivity.intent(ctx, Page.BANK)))
+                if (short && policy.offersBank(15 * 60)) addAction(0, ctx.getString(R.string.use_bank), open(2, MainActivity.intent(ctx, Page.BANK)))
                 if (short && policy!!.rules.flag("time.allow_requests", true)) addAction(0, ctx.getString(R.string.ask_time), open(3, MainActivity.intent(ctx, Page.ASK)))
             }
             .setOngoing(true)

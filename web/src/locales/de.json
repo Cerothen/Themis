@@ -835,6 +835,8 @@
       "earned": "Verdient",
       "banked": "Angespart",
       "bank_spent": "Aus Guthaben genutzt",
+      "withdrawn": "Aus Guthaben genommen",
+      "returned": "Zurück ins Guthaben",
       "granted": "Gewährt",
       "expired": "Verfallen",
       "taken": "Abgezogen",

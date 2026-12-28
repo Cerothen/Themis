@@ -119,6 +119,7 @@ type SharedChild struct {
 	ChildID     string         `json:"childId"`
 	BankSeconds int64          `json:"bankSeconds"`
 	Ledger      []SharedLedger `json:"ledger"`
+	Windows     []SharedWindow `json:"windows"`
 	Usage       []SharedUsage  `json:"usage"`
 	Chores      []ChoreStatus  `json:"chores"`
 	Request     *TimeRequest   `json:"request"`
@@ -129,6 +130,16 @@ type SharedLedger struct {
 	Ref     string    `json:"ref"`
 	Seconds int64     `json:"seconds"`
 	At      time.Time `json:"at"`
+}
+
+// SharedWindow is a window that the rules here may not list: of an earlier day, or of another device.
+type SharedWindow struct {
+	Ref          string    `json:"ref"`
+	Start        time.Time `json:"start"`
+	End          time.Time `json:"end"`
+	Mode         string    `json:"mode"`
+	LimitMinutes int       `json:"limitMinutes"`
+	Stopped      bool      `json:"stopped"`
 }
 
 type SharedUsage struct {

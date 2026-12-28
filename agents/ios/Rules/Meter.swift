@@ -8,6 +8,7 @@ public struct Used: Codable, Equatable {
     public var group: String
     public var seconds: Int
     public var counted: Bool
+    /// When it ended.
     public var at: Date
 }
 
@@ -39,7 +40,7 @@ public struct Meter: Codable, Equatable {
     public init() {}
 
     public mutating func begin(_ step: Plan.Step, child: String, at now: Date) {
-        watch = Watch(began: now, child: child, ref: step.ref, day: step.day, counted: step.left != nil || step.dayLeft != nil, passed: [:])
+        watch = Watch(began: now, child: child, ref: step.ref, day: step.day, counted: step.counts ?? (step.left != nil || step.dayLeft != nil), passed: [:])
     }
 
     /// Notes that use of a group, or of the device, reached a mark.
@@ -51,8 +52,9 @@ public struct Meter: Codable, Equatable {
         guard mark > before else { return .old }
         w.passed[group] = mark
         watch = w
-        if let i = used.lastIndex(where: { $0.child == w.child && $0.ref == w.ref && $0.group == group && $0.counted == w.counted && now.timeIntervalSince($0.at) < 3600 && now >= $0.at }) {
+        if let i = used.lastIndex(where: { $0.child == w.child && $0.ref == w.ref && $0.group == group && $0.counted == w.counted && $0.seconds < 300 && now.timeIntervalSince($0.at) < 300 && now >= $0.at }) {
             used[i].seconds += mark - before
+            used[i].at = now
         } else {
             used.append(Used(child: w.child, ref: w.ref, group: group, seconds: mark - before, counted: w.counted, at: now))
         }
@@ -86,7 +88,7 @@ public struct Force: Codable, Equatable {
         self.init(all: step.all, reason: step.reason, rule: step.rule, open: step.open, shut: step.shut, left: nil)
         let today = day(now), mine = meter.used.filter { $0.child == plan.child }
         let since = mine.filter { $0.group.isEmpty && $0.counted }
-        let window = step.left.map { $0 - since.filter { $0.ref == step.ref }.reduce(0) { $0 + $1.seconds } }
+        let window = step.left.map { plan.time?.left(in: step.ref, after: since, at: now) ?? $0 - since.filter { $0.ref == step.ref }.reduce(0) { $0 + $1.seconds } }
         let daily = step.dayLeft.map { $0 - since.filter { day($0.at) == today }.reduce(0) { $0 + $1.seconds } }
         left = [window, daily].compactMap { $0 }.min().map { max($0, 0) }
         if !all, left == 0 {

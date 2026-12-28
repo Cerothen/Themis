@@ -48,6 +48,8 @@ type Rule struct {
 type Segment struct {
 	Start          time.Time `json:"start"`
 	End            time.Time `json:"end"`
+	WindowStart    time.Time `json:"windowStart"` // of the whole window, whatever lies over it; not told by servers from before 2026-12-28
+	WindowEnd      time.Time `json:"windowEnd"`
 	Mode           string    `json:"mode"`
 	LimitMinutes   int       `json:"limitMinutes"`
 	EarningAllowed bool      `json:"earningAllowed"`

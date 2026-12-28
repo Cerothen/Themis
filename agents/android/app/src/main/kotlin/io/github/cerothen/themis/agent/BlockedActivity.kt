@@ -45,7 +45,7 @@ class BlockedActivity : ComponentActivity() {
                     Text(Notices.why(this@BlockedActivity, reason, source), textAlign = TextAlign.Center)
                     if (reason == BlockReason.NO_CHILD) Button(onClick = { ChildPickerActivity.show(this@BlockedActivity); finish() }) { Text(stringResource(R.string.choose)) }
                     if (timed) {
-                        if (app.enforcer.offersBank(policy)) Button(onClick = { go(MainActivity.intent(this@BlockedActivity, Page.BANK)) }) { Text(stringResource(R.string.use_bank)) }
+                        if (policy?.offersBank() == true) Button(onClick = { go(MainActivity.intent(this@BlockedActivity, Page.BANK)) }) { Text(stringResource(R.string.use_bank)) }
                         if (policy?.earning != null) Button(onClick = { go(EarningActivity.intent(this@BlockedActivity)) }) { Text(stringResource(R.string.earn_time)) }
                         if (Chores.today(app, policy).any { Chores.canTick(it.second) }) Button(onClick = { go(MainActivity.intent(this@BlockedActivity, Page.CHORES)) }) { Text(stringResource(R.string.chores)) }
                         if (policy?.rules?.flag("time.allow_requests", true) == true) OutlinedButton(onClick = { go(MainActivity.intent(this@BlockedActivity, Page.ASK)) }) { Text(stringResource(R.string.ask_time)) }

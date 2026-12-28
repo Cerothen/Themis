@@ -835,6 +835,8 @@
       "earned": "Guadagnato",
       "banked": "Accantonato",
       "bank_spent": "Speso dalla riserva",
+      "withdrawn": "Preso dalla riserva",
+      "returned": "Rimesso nella riserva",
       "granted": "Concesso",
       "expired": "Scaduto",
       "taken": "Tolto",

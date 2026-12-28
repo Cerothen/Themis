@@ -310,7 +310,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
             ownHome = ctx.packageName,
             system = { partOfSystem(it, elsewhere) },
             bank = if (child == null) 0 else bankBalance(child),
-            bankAllowance = { if (child == null) 0 else bankAllowance(child, it) },
+            known = child?.let(store.shared::child)?.known.orEmpty(),
         )
     }
 
@@ -494,15 +494,12 @@ class Enforcer(private val ctx: Context, private val store: Store) {
 
     /**
      * [child]'s time: this device's ledger plus the window totals from the child's other devices
-     * and parents. Limits belong to the child, not the device. Granted time left unused has
-     * lapsed, and gives way to a later window.
+     * and parents. Limits belong to the child, not the device.
      */
     fun entriesFor(child: String): List<LedgerEntry> {
         val now = Instant.now()
         val held = if (child != childId()) emptyList() else doubtful.first.map { (ref, s) -> LedgerEntry(LedgerKind.USED, s, ref, child, 0, now.toString()) }
-        val all = store.ledger.filter { it.childId == child } + held + (store.shared.child(child)?.entries() ?: emptyList())
-        val rules = store.rules?.child(child) ?: return all
-        return TimeAccount.lapse(all, now) { Timeline.grantWindow(rules, it, now, ZoneId.systemDefault(), store.localTemp) }
+        return store.ledger.filter { it.childId == child } + held + store.shared.child(child)?.entries.orEmpty()
     }
 
     /** [child]'s foreground seconds per package on [day], on this device and their others. */
@@ -512,7 +509,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         return (mine.keys + others.keys).associateWith { (mine[it] ?: 0L) + (others[it] ?: 0L) }
     }
 
-    /** [child]'s banked time, shared by all their devices. */
+    /** The balance of [child]'s bank for [Policy], which knows what else returned to it. */
     fun bankBalance(child: String): Long =
         TimeAccount.bank(store.ledger.filter { it.childId == child }, store.shared.child(child)?.bankSeconds ?: 0, store.shared.ledgerSeq)
 
@@ -529,7 +526,7 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         store.answers = store.answers.filter { it.childId != child || it.ref == answer.ref } + answer
         val bad = ClickingThrough.find(store.answers.filter { it.childId == child })
         if (bad.isEmpty()) return false
-        val change = TimeAccount.revoked(slot, profile, bad.sumOf { it.earned }, bankBalance(child), entriesFor(child))
+        val change = policy()?.revoked(bad.sumOf { it.earned }) ?: return false
         record(child, listOf(change), slot.ref)
         store.revokeSessions(bad.map { it.id })
         store.answers = store.answers.filter { it.childId != child }
@@ -547,62 +544,21 @@ class Enforcer(private val ctx: Context, private val store: Store) {
         val slot = policy.slot ?: return
         val key = "$child|${slot.ref}"
         if (store.overuseTold == key) return
-        val over = TimeAccount.overBy(slot, entriesFor(child))
+        val over = policy.overBy
         if (over < 60) return
         store.overuseTold = key
         store.addEvent(DeviceEvent(DeviceEvent.OVERUSE, child, Instant.now().toString(), seconds = over))
     }
 
     /**
-     * Returns banked time the child drew but didn't use when a window ends, and draws more while
-     * a window that allows it runs on banked time. Returns whether the ledger changed.
-     */
-    @Synchronized
-    fun bankStep(policy: Policy): Boolean {
-        val child = policy.child ?: return false
-        val slot = policy.slot
-        var changed = false
-        val last = store.lastWindow
-        if (last != null && (last.childId != child.id || last.ref != slot?.ref)) {
-            val mine = entriesFor(last.childId)
-            val ended = Slot(last.segment, last.segment.startsAt, last.segment.endsAt, last.ref)
-            // Another of the child's devices may still be in this window; only its end settles it.
-            val over = policy.now >= last.segment.endsAt || last.childId == child.id
-            if (over && !TimeAccount.settled(ended, mine)) {
-                val back = TimeAccount.unusedDraw(ended, mine, policy.bundle.child(last.childId)?.earnings?.get(last.segment.earningId))
-                if (back > 0) { record(last.childId, listOf(LedgerKind.BANKED to back), last.ref); changed = true }
-            }
-        }
-        val now = slot?.takeIf { it.mode == io.github.cerothen.themis.domain.Mode.TIME_LIMITED }?.let { LastWindow(child.id, it.ref, it.segment) }
-        if (now != last) store.lastWindow = now
-        val spend = entriesFor(child.id).let { mine ->
-            TimeAccount.bankToSpend(slot, mine, TimeAccount.planned(slot, mine, policy.earning, bankAllowance(child.id, slot?.ref), bankBalance(child.id)), policy.dailyRemaining)
-        }
-        if (spend > 0) { record(child.id, listOf(LedgerKind.BANK_SPENT to spend), slot!!.ref); changed = true }
-        return changed
-    }
-
-    /** Seconds of banked time the child chose to use in window [ref]. */
-    fun bankAllowance(child: String, ref: String?): Long {
-        val p = store.bankChoice?.split('|') ?: return 0
-        return if (ref != null && p.size == 3 && p[0] == child && p[1] == ref) p[2].toLongOrNull() ?: 0 else 0
-    }
-
-    /**
-     * The child adds [seconds] of banked time to window [ref], or puts them back when negative.
-     * Only what isn't drawn yet can go back; of a minute already begun the rest returns when the window ends.
+     * Withdraws [seconds] of [child]'s banked time while window [ref] applies, or puts them back when
+     * negative. What is withdrawn is for every window, on all the child's devices.
      */
     @Synchronized
     fun changeBank(child: String, ref: String, seconds: Long) {
-        val p = policy()?.takeIf { it.childId == child && it.slot?.ref == ref && TimeAccount.usesBank(it.slot) } ?: return
-        store.bankChoice = "$child|$ref|${p.bankAdded - p.plannedBank + (p.plannedBank + seconds).coerceIn(0, p.bank)}"
+        val p = policy()?.takeIf { it.childId == child && it.slot?.ref == ref && (seconds < 0 || it.usesBank) } ?: return
+        record(child, listOf(if (seconds > 0) LedgerKind.WITHDRAWN to minOf(seconds, p.freeBank) else LedgerKind.RETURNED to minOf(-seconds, p.plannedBank)), ref)
         store.bankAsked = "$child|$ref"
-    }
-
-    /** Whether to offer the child their banked time in the current window. */
-    fun offersBank(policy: Policy?, soonSeconds: Long = 120): Boolean {
-        val child = policy?.childId ?: return false
-        return !policy.paused && policy.plannedBank == 0L && TimeAccount.shouldOfferBank(policy.slot, entriesFor(child), policy.freeBank, policy.dailyRemaining, soonSeconds)
     }
 
     companion object {

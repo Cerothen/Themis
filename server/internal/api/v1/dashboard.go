@@ -82,7 +82,7 @@ func registerDashboard(api huma.API, d *Deps) {
 						c.ID, d.Now().Format(time.DateOnly), d.Now().AddDate(0, 0, -7).Format(time.DateOnly)).Scan(&c.UsualSeconds); err != nil {
 						return nil, err
 					}
-					if err := d.DB.QueryRowContext(ctx, `SELECT ends_at, mode FROM temp_window WHERE child_id = ? AND starts_at <= ? AND ends_at > ? ORDER BY starts_at DESC, id DESC LIMIT 1`,
+					if err := d.DB.QueryRowContext(ctx, `SELECT ends_at, mode FROM temp_window WHERE child_id = ? AND starts_at <= ? AND ends_at > ? AND stopped = 0 ORDER BY starts_at DESC, id DESC LIMIT 1`,
 						c.ID, now, now).Scan(&c.TempUntil, &c.TempMode); err != nil && !errors.Is(err, sql.ErrNoRows) {
 						return nil, err
 					}

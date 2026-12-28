@@ -17,12 +17,12 @@ A window has days, a start, an end and a kind of access:
 More for each window:
 
 - **Can earn time with questions**, in the first two kinds. Choose an [earning profile](learning.md#earning).
-- **Banked time may be spent here**, in *Time limited* windows ([The bank](time-and-bank.md#the-bank)). With a limit of 0 minutes and this on, the child can use only what they saved.
+- **Banked time may be spent here**, in *Time limited* windows: the child may take time out of the bank while it runs ([The bank](time-and-bank.md#the-bank)). With a limit of 0 minutes and this on, the child can use only what they saved.
 - **Lock status bar** (Android with full control): the notification shade stays shut.
 
 An end at or before the start runs past midnight: Friday 20:00 to 07:00 ends on Saturday morning. The window belongs to the day it starts. `00:00` as the end means midnight.
 
-**Where windows overlap**, the schedule higher in the policy's list wins, then the window higher in the schedule. **Outside every window** the policy setting [Outside every schedule window](settings-reference.md#time-and-schedules) decides.
+**Where windows overlap**, the policy higher in the child's list wins, then the schedule higher in the policy, then the window higher in the schedule. Only that one decides what is open. Time used counts in **every** window that covers the moment, so a child who used 40 of 60 minutes and then 10 in a window on top comes back to 10 ([Overlapping windows](time-and-bank.md#overlapping-windows)). **Outside every window** the policy setting [Outside every schedule window](settings-reference.md#time-and-schedules) decides.
 
 Times are in the time zone of the device.
 

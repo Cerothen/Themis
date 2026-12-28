@@ -18,6 +18,8 @@ type Ahead struct {
 	Child    string `json:"child"` // id, empty when nobody is signed in
 	Steps    []Step `json:"steps"` // in order; each lasts until the next
 	Groups   []Lot  `json:"groups"`
+	// Time is what use since then is paid from.
+	Time rules.Pots `json:"time"`
 	// Blocked are apps that never run now, and Sites web addresses that never open.
 	Blocked     []string `json:"blocked"`
 	Sites       []string `json:"sites"`
@@ -39,6 +41,7 @@ type Step struct {
 	// Seconds of use left in the window and on this day; null without a limit.
 	Left    *int64 `json:"left"`
 	DayLeft *int64 `json:"dayLeft"`
+	Counts  bool   `json:"counts"` // use has to be noted, also without a limit now
 }
 
 // Lot is a software group as the rules use it.
@@ -74,7 +77,7 @@ func (a *Agent) Ahead() Ahead {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	now := a.Now()
-	out := Ahead{Made: now, Released: a.lockout() == "released", Steps: []Step{}, Groups: []Lot{}, Blocked: []string{}, Sites: []string{}}
+	out := Ahead{Made: now, Released: a.lockout() == "released", Steps: []Step{}, Groups: []Lot{}, Time: rules.Pots{Windows: []rules.Pot{}}, Blocked: []string{}, Sites: []string{}}
 	first := a.policy()
 	if first == nil || out.Released {
 		return out
@@ -87,6 +90,7 @@ func (a *Agent) Ahead() Ahead {
 	if first.Child != nil {
 		out.Child = first.Child.ID
 	}
+	out.Time = first.Pots()
 	out.KeepApps, out.ReportUsage = r.Flag("ios.block_app_removal", true), r.Flag("software.report_usage", true)
 	add := func(l Lot) {
 		if len(l.Apps) > 0 && !slices.ContainsFunc(out.Groups, func(x Lot) bool { return x.ID == l.ID }) {
@@ -147,7 +151,7 @@ func (a *Agent) decide(t time.Time, windowsOnly bool) *rules.Policy {
 	in := rules.Input{Bundle: b, Account: a.account(), Child: c, Now: t, Zone: a.zone(), Paused: a.pausedAt(t), Local: a.s.Temp, WindowsOnly: windowsOnly}
 	if c != nil {
 		in.Entries, in.UsedToday = a.entries(c.ID), a.usedOn(c.ID, t.In(in.Zone).Format(time.DateOnly))
-		in.Bank, in.Allowance = a.bank(c.ID), func(ref string) int64 { return a.allowance(c.ID, ref) }
+		in.Bank, in.Known = a.bank(c.ID), a.known(c.ID)
 	}
 	return rules.Decide(in)
 }
@@ -206,10 +210,7 @@ func step(p *rules.Policy, groups []Lot, explain bool) Step {
 	s := Step{At: p.Now, Day: p.Today, Open: []string{}, Shut: []string{}}
 	if p.Child != nil && !p.Paused {
 		s.Left, s.DayLeft = p.WindowRemaining, p.DailyRemaining
-		if s.Left != nil && p.Planned > 0 { // nothing here could draw it when the window's own time is up
-			n := *s.Left + p.Planned
-			s.Left = &n
-		}
+		s.Counts = p.Counts()
 	}
 	if p.Slot != nil {
 		s.Ref = p.Slot.Ref
@@ -243,7 +244,7 @@ func same(a, b Step) bool {
 		}
 		return *x
 	}
-	return a.All == b.All && a.Reason == b.Reason && a.Rule == b.Rule && a.Ref == b.Ref && a.Day == b.Day && n(a.Left) == n(b.Left) && n(a.DayLeft) == n(b.DayLeft) &&
+	return a.All == b.All && a.Reason == b.Reason && a.Rule == b.Rule && a.Ref == b.Ref && a.Day == b.Day && a.Counts == b.Counts && n(a.Left) == n(b.Left) && n(a.DayLeft) == n(b.DayLeft) &&
 		slices.Equal(a.Open, b.Open) && slices.Equal(a.Shut, b.Shut)
 }
 

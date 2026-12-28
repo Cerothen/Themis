@@ -264,8 +264,12 @@ func LoadDevice(ctx context.Context, q entity.Querier, id string) (policy.Device
 // LoadTemp reads a child's temporary windows of now and the last day, the one started last first.
 // Granted time can outlast one that ended.
 func LoadTemp(ctx context.Context, q entity.Querier, childID string, now time.Time) ([]policy.TempWindow, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, mode, limit_minutes, earning_allowed, allow_bank, starts_at, ends_at FROM temp_window
-		WHERE child_id = ? AND ends_at > ? ORDER BY starts_at DESC, id DESC`, childID, entity.Timestamp(now.AddDate(0, 0, -1)))
+	return loadTemp(ctx, q, childID, now.AddDate(0, 0, -1), "AND stopped = 0")
+}
+
+func loadTemp(ctx context.Context, q entity.Querier, childID string, since time.Time, and string) ([]policy.TempWindow, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id, mode, limit_minutes, earning_allowed, allow_bank, starts_at, ends_at, stopped FROM temp_window
+		WHERE child_id = ? AND ends_at > ? `+and+` ORDER BY starts_at DESC, id DESC`, childID, entity.Timestamp(since))
 	if err != nil {
 		return nil, err
 	}
@@ -274,7 +278,7 @@ func LoadTemp(ctx context.Context, q entity.Querier, childID string, now time.Ti
 	for rows.Next() {
 		var t policy.TempWindow
 		var s, e string
-		if err := rows.Scan(&t.ID, &t.Mode, &t.LimitMinutes, &t.EarningAllowed, &t.AllowBank, &s, &e); err != nil {
+		if err := rows.Scan(&t.ID, &t.Mode, &t.LimitMinutes, &t.EarningAllowed, &t.AllowBank, &s, &e, &t.Stopped); err != nil {
 			return nil, err
 		}
 		t.Starts, _ = time.Parse(time.RFC3339, s)
@@ -293,10 +297,10 @@ func StartTemp(ctx context.Context, db *sql.DB, childID string, t TempWindow, no
 		return err
 	}
 	defer tx.Rollback()
-	if t.StartsAt > entity.Timestamp(now.Add(time.Minute)) { // the browser's clock may be a little ahead
-		if _, err := tx.ExecContext(ctx, `UPDATE temp_window SET ends_at = ? WHERE child_id = ? AND starts_at < ? AND ends_at > ?`, t.StartsAt, childID, t.StartsAt, t.StartsAt); err != nil {
-			return err
-		}
+	later := t.StartsAt > entity.Timestamp(now.Add(time.Minute)) // the browser's clock may be a little ahead
+	if _, err := tx.ExecContext(ctx, `UPDATE temp_window SET ends_at = ?, stopped = ? WHERE child_id = ? AND starts_at < ? AND ends_at > ?`,
+		t.StartsAt, !later, childID, t.StartsAt, t.StartsAt); err != nil {
+		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM temp_window WHERE child_id = ? AND starts_at < ? AND ends_at > ?`, childID, t.EndsAt, t.StartsAt); err != nil {
 		return err
@@ -306,6 +310,29 @@ func StartTemp(ctx context.Context, db *sql.DB, childID string, t TempWindow, no
 		return err
 	}
 	return tx.Commit()
+}
+
+// EndTemp ends a temporary window of one of the children now, and time granted in it if it is over
+// already. It reports whether there was such a window. One that began is kept, because time used in it
+// counts in other windows.
+func EndTemp(ctx context.Context, db *sql.DB, id string, children []string, now time.Time) (bool, error) {
+	kids, err := json.Marshal(children)
+	if err != nil {
+		return false, err
+	}
+	const which = ` WHERE id = ? AND child_id IN (SELECT value FROM json_each(?)) AND starts_at `
+	at := entity.Timestamp(now)
+	stopped, err := db.ExecContext(ctx, `UPDATE temp_window SET ends_at = min(ends_at, ?), stopped = 1`+which+`< ?`, at, id, string(kids), at)
+	if err != nil {
+		return false, err
+	}
+	gone, err := db.ExecContext(ctx, `DELETE FROM temp_window`+which+`>= ?`, id, string(kids), at)
+	if err != nil {
+		return false, err
+	}
+	a, _ := stopped.RowsAffected()
+	b, _ := gone.RowsAffected()
+	return a+b > 0, nil
 }
 
 // AddDeviceTemp records a temporary window started on a device, which may have been offline since
