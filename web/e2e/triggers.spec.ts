@@ -42,6 +42,7 @@ test('a policy gets triggers in brackets, which survive saving, and is marked in
       await page.mouse.move(a.x + 30, a.y - 10, { steps: 4 });
       await page.mouse.move(b.x + 60, b.y + 2, { steps: 8 });
       await page.mouse.up();
+      await page.waitForTimeout(100); // for 50 ms after a drag, dnd-kit swallows every click
     };
     await drag('Charging', 'Connected to Bluetooth');
     await expect(applies()).toHaveText('Applies while: Charging OR Connected to Bluetooth “Family car” OR No internet connection');

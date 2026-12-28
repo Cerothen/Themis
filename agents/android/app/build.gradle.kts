@@ -109,3 +109,18 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.junit4)
 }
+
+// The simulated Androids that the tests name in @Config. Robolectric would download them itself, once
+// and without another try; Gradle repeats a failed download and keeps them in its cache. After an
+// update of Robolectric take the names from its DefaultSdkProvider.
+val simulatedAndroids = listOf("10-robolectric-5803371-i7", "11-robolectric-6757853-i7", "14-robolectric-10818077-i7")
+val fetchSimulatedAndroids by tasks.registering(Sync::class) {
+    // One by one: together only the newest would be taken.
+    for (v in simulatedAndroids) from(configurations.detachedConfiguration(dependencies.create("org.robolectric:android-all-instrumented:$v")))
+    into(layout.buildDirectory.dir("simulated-androids"))
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(fetchSimulatedAndroids)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("simulated-androids").get().asFile.path)
+}

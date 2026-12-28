@@ -79,6 +79,7 @@ test('an app from the store and a file go to a tablet, and the list says what is
   await expect(four).toContainText('The last try failed. Not enough space. Next try in ');
   await expect(four).toContainText('School, Fun');
   // An app is saved to the library with one click, but not one that isn't there.
+  await expect(page.getByRole('menuitem')).toHaveCount(0); // the menu before fades out
   await page.getByRole('row', { name: /One/ }).getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Back up to the server' }).click();
   await expect(page.getByText('Back up org.example.one: Done')).toBeVisible();
