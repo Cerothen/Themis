@@ -11,6 +11,7 @@ Self-hosted parental controls: Go server (`server/`), React PWA admin UI (`web/`
 - The capability matrix `shared/capabilities/capabilities.yaml` is the single source of truth for what each feature supports per tier and Android version. Add or change a feature there first; it must validate against `capabilities.schema.json`.
 - Onboarding guide text and command templates live in `shared/guides/` and are used by both the web UI and the app. Do not duplicate them.
 - The user guide in `docs/guide/` is the web app's Help. Change it in the same commit as the feature; a new page, tab or editor needs an entry in `web/src/help/topics.ts`. After changes in `shared/` run `npm run docs` in `web/`; `npm run screenshots` renews the pictures.
+- `docs/style-guide/STYLE_GUIDE.md` carries the web app's look, general components and behaviour to other projects. When one of these changes in `web/`, bring the guide in line in the same commit: rule, starter code, version date and an entry under "Changes". Then run `docs/style-guide/check.sh`. Don't read the file whole; search for the section.
 - Text typed by people is checked with a rule from `web/src/lib/validate.ts` (validator.js); fields that need explaining get an `info.*` text.
 - The web UI talks only to the documented API. No private endpoints.
 - Prefer maintained third-party libraries over custom code; the chosen ones are listed in `docs/spec/architecture.md`.
