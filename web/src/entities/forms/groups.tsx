@@ -203,7 +203,7 @@ function HardwareFeatures(p: FormProps) {
     <Stack>
       <Text size="xs" c="dimmed">{t('f.hardwareHint')}</Text>
         {features.map((f) => (
-          <Group key={f.id} justify="space-between" wrap="nowrap">
+          <Group key={f.id} data-option={f.id} justify="space-between" wrap="nowrap">
             <Text size="sm">{reg(f.name)}</Text>
             <SegmentedControl size="xs" disabled={p.ro} value={action(f.id)} onChange={(v) => setAction(f.id, v)}
               data={[{ value: '', label: t('settings.unset') }, { value: 'allow', label: t('f.allow') }, { value: 'block', label: t('f.block') }]} />

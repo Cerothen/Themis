@@ -19,7 +19,9 @@ A React single-page app (Vite, TypeScript, Mantine), embedded in the server bina
 | Settings | Server, Users and groups, Sign-in (administrators: OIDC and forward auth, read-only when the configuration file sets them), Notifications, Agents (newest first; the latest of each system in bold with a badge, a badge on the active one; ticked rows are deleted together, the active one can't be ticked; one upload for every system: the server reads from the file which it is for; uploading a newer one asks whether it becomes the active one), Activity log |
 | Help | The documents of `docs/guide`, with contents and search. Also readable signed out |
 
-Personal settings (language, theme, time zone, sessions, tokens, password, notifications) are under the account menu. The app wears a theme while it is pointed at in the list. Ctrl+K searches pages, items and the help.
+Personal settings (language, theme, time zone, sessions, tokens, password, notifications) are under the account menu. The app wears a theme while it is pointed at in the list. Ctrl+K searches pages, options, items and the help.
+
+**Options in the search.** `web/src/tree/options.ts` names the fields of each page tab, editor tab and the personal settings by the key of their label; policy settings and hardware features come from the registry. An option of a kind asks which item, unless only one has it. `lib/findOption.ts` then finds the field on the screen by its label (or `data-option`), scrolls to it, focuses it and marks it. A test fails when a field is neither named there nor in `NOT_LISTED`.
 
 ## Themes
 

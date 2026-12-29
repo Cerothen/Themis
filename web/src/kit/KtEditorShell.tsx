@@ -1,9 +1,10 @@
 import { ActionIcon, Alert, Button, Group, ScrollArea, Text, Title } from '@mantine/core';
 import { IconArrowLeft, IconX } from '@tabler/icons-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '../api/hooks';
 import { useEditLock } from '../lib/useEditLock';
+import { showOption } from '../lib/findOption';
 import { useFormat } from '../lib/format';
 import { HelpLink, HelpTopic } from '../help/help';
 import { editorHelp } from '../help/topics';
@@ -44,6 +45,10 @@ export function KtEditorShell(p: EditorShellProps) {
   const [tab, setTab] = useState<string>();
   const help = editorHelp(p.kind, tab, p.help);
   useEffect(() => lvl?.setTitle(p.title), [lvl, p.title]);
+
+  const body = useRef<HTMLDivElement>(null);
+  const wanted = lvl?.wanted;
+  useEffect(() => (wanted ? showOption(() => body.current, wanted) : undefined), [wanted]);
 
   const close = () => (lvl ? lvl.close() : p.onClose());
   const guard = lvl?.setGuard;
@@ -103,7 +108,7 @@ export function KtEditorShell(p: EditorShellProps) {
       )}
 
       <ScrollArea style={{ flex: 1 }} p="md" type="auto">
-        <div className={classes.body}><HelpTopic value={help}><EditorTab value={setTab}>{p.children(lock.readOnly)}</EditorTab></HelpTopic></div>
+        <div ref={body} className={classes.body}><HelpTopic value={help}><EditorTab value={setTab}>{p.children(lock.readOnly)}</EditorTab></HelpTopic></div>
       </ScrollArea>
 
       <Group justify="space-between" p="sm" style={{ borderTop: '1px solid var(--mantine-color-default-border)' }}>

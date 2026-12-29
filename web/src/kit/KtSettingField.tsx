@@ -46,7 +46,7 @@ export function KtSettingField({
   const narrow = useMediaQuery('(max-width: 48em)', undefined, { getInitialValueInEffect: false });
   const badge = setting.feature && <KtSupportBadge feature={setting.feature} systems={os ? [os] : setting.os ?? []} />;
   return (
-    <Stack gap={4}>
+    <Stack gap={4} data-option={setting.key}>
       <Group justify="space-between" wrap="nowrap" align="flex-start">
         <div style={{ minWidth: 0, flex: 1 }}>
           <Text size="sm" fw={500}>

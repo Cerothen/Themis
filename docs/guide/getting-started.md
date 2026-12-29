@@ -31,7 +31,7 @@ The dashboard shows these steps until they are done.
 ![The dashboard with the menu at the left](images/dashboard.webp)
 
 - The menu at the left has the pages; most pages have tabs at the top. On a phone the menu is behind the button at the top left.
-- **Ctrl+K** (⌘K on a Mac), or the magnifying glass, searches pages, children, devices, policies, groups and this help.
+- **Ctrl+K** (⌘K on a Mac), or the magnifying glass, searches pages, single options, children, devices, policies, groups and this help. An option opens where it is and lights up for a moment. If several items have it, such as a policy setting, you are asked which one first. The explanation behind the **(i)** is searched too, and the arrow keys and Enter work.
 - Your name at the top right opens **Personal settings**: language, theme, time zone, password and your notifications.
 - You only see what your [permissions](users.md#permission-groups) allow.
 

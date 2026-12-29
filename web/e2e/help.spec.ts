@@ -75,7 +75,7 @@ test('Ctrl+K finds help', async ({ page, app }) => {
   await page.goto('/dashboard');
   await expect(page.getByText('Right now')).toBeVisible();
   await page.keyboard.press('Control+k');
-  await page.getByPlaceholder('Search pages, items and help').fill('anti-lockout');
+  await page.getByPlaceholder('Search pages, options, items and help').fill('anti-lockout');
   await app.dialog().getByText('Help › Server settings and backups').first().click();
   await expect(page.getByRole('heading', { name: 'Anti-lockout' })).toBeInViewport();
 });

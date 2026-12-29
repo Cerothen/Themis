@@ -1251,7 +1251,7 @@ export function Palette({ opened, setOpened }: { opened: boolean; setOpened: (v:
   const text = q.trim(), [late] = useDebouncedValue(text, 150);
   const articles = useQuery({ queryKey: ['help-search', late], enabled: opened && late.length > 2, queryFn: async () => (await searchIndex()).find(late) }).data;
   const row = useRef<HTMLAnchorElement>(null);
-  useEffect(() => row.current?.scrollIntoView({ block: 'nearest' }), [at]);
+  useEffect(() => { row.current?.scrollIntoView({ block: 'nearest' }); }, [at]); // braces: newer browsers return a promise here
 
   const why = (id: string) => (i18n.exists(`info.${id}`) ? t(`info.${id}`) : '');
   const all: Hit[] = [];
@@ -2683,6 +2683,7 @@ What an app that uses the guide has to do, newest first.
 
 **2026-12-29**
 
+- The arrow keys in Ctrl+K stopped the app in the newest browsers. Take `src/app/Palette.tsx`.
 - `ItemList`, `useDraft`, `rules.ts` and `docs/ui/components.md` are new. Replace own list pages and save functions by them.
 - ESLint refuses windows, tables and colours made by hand in `src/pages/`.
 - Help on phones: **Contents** opens the bookmark list. Take `src/help/HelpPage.tsx`.

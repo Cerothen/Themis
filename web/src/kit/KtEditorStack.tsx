@@ -1,5 +1,6 @@
 import { Breadcrumbs, Modal, Anchor, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
+import type { Wanted } from '../lib/findOption';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 
 /** A child, its policy, the schedule, the earning, its game group and a game: nothing nests deeper by itself. */
@@ -38,10 +39,12 @@ interface Level {
   initial?: Record<string, unknown>;
   /** Pixels, where the usual width is too little. */
   width?: number;
+  /** The option it was opened for. */
+  wanted?: Wanted;
 }
 
 interface Api {
-  open: (kind: string, id: string | null, onSaved?: (id: string) => void, initial?: Record<string, unknown>) => void;
+  open: (kind: string, id: string | null, onSaved?: (id: string) => void, initial?: Record<string, unknown>, wanted?: Wanted) => void;
   depth: number;
 }
 
@@ -54,6 +57,7 @@ interface LevelApi {
   setGuard: (g: (() => Promise<boolean>) | null) => void;
   close: () => void;
   depth: number;
+  wanted?: Wanted;
   titles: string[];
 }
 const LevelCtx = createContext<LevelApi | null>(null);
@@ -68,10 +72,10 @@ export function KtEditorStack({ children }: { children: ReactNode }) {
   const ref = useRef(levels);
   ref.current = levels;
 
-  const open = useCallback((kind: string, id: string | null, onSaved?: (id: string) => void, initial?: Record<string, unknown>) => {
+  const open = useCallback((kind: string, id: string | null, onSaved?: (id: string) => void, initial?: Record<string, unknown>, wanted?: Wanted) => {
     if (ref.current.length >= MAX_EDITOR_DEPTH || !registry.has(kind)) return;
     history.pushState({ editor: ref.current.length + 1 }, '');
-    setLevels((l) => [...l, { kind, id, title: '', onSaved, initial }]);
+    setLevels((l) => [...l, { kind, id, title: '', onSaved, initial, wanted }]);
   }, []);
   const patch = (i: number, p: Partial<Level>) => setLevels((ls) => (!ls[i] || Object.entries(p).every(([k, v]) => ls[i][k as keyof Level] === v) ? ls : ls.map((x, j) => (j === i ? { ...x, ...p } : x))));
   const pop = useCallback(() => setLevels((l) => l.slice(0, -1)), []);
@@ -137,7 +141,7 @@ export function KtEditorStack({ children }: { children: ReactNode }) {
               styles={{ body: { display: 'flex', flexDirection: 'column', height: full ? '100dvh' : '80vh' } }}
             >
               <LevelCtx.Provider
-                value={{ depth: i, titles, close: () => void tryClose(), setGuard: (g) => void (g ? guards.current.set(i, g) : guards.current.delete(i)), setTitle: (t) => patch(i, { title: t }), setWidth: (px) => patch(i, { width: px }) }}
+                value={{ depth: i, titles, wanted: l.wanted, close: () => void tryClose(), setGuard: (g) => void (g ? guards.current.set(i, g) : guards.current.delete(i)), setTitle: (t) => patch(i, { title: t }), setWidth: (px) => patch(i, { width: px }) }}
               >
                 <E id={l.id} onClose={close} onSaved={l.onSaved} initial={l.initial} />
               </LevelCtx.Provider>

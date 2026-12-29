@@ -511,9 +511,12 @@
     "themeAuto": "Automatic (light or dark like this device)"
   },
   "search": {
+    "inEach": "In each of: {{what}}",
+    "inEvery": "In every item",
     "none": "No matches",
     "open": "Search",
-    "placeholder": "Search pages, items and help"
+    "placeholder": "Search pages, options, items and help",
+    "which": "In which one?"
   },
   "sec": {
     "changePassword": "Change password",

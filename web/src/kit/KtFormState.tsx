@@ -112,7 +112,8 @@ function mainTabs(tabs: FormTab[]): MainTab[] {
 /** The tabs of an editor. Grouped ones look like folders, with a second row inside the open one. */
 export function KtFormTabs({ tabs, start }: { tabs: FormTab[]; start: string }) {
   const s = useContext(Ctx);
-  const [tab, setTab] = useState(start);
+  const wanted = useEditorLevel()?.wanted?.tab;
+  const [tab, setTab] = useState(wanted ?? start);
   const main = mainTabs(tabs);
   const framed = main.some((m) => m.tabs.length > 1);
   const list = useRoomForTabs(tabs.some((x) => x.wide), framed);

@@ -1,13 +1,14 @@
 import { Button, Group, Modal, Select, Stack, Tabs, Text, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, unwrap, type Schemas } from '../api/client';
 import { errorText } from '../api/errors';
 import { info, HelpTitle, HelpTopic } from '../help/help';
 import { WINDOW_HELP } from '../help/topics';
 import { KtTextInput } from '../kit/KtInput';
+import { showOption, type Wanted } from '../lib/findOption';
 import { rules } from '../lib/validate';
 import { useMe } from '../api/hooks';
 import { LANGUAGES, setLanguage } from '../i18n';
@@ -34,7 +35,7 @@ function ThemeOption({ id, name, checked }: { id: string; name: string; checked:
 /** The signed-in person's own settings. */
 const HELP = { notifications: WINDOW_HELP['personal/notifications'], sessions: WINDOW_HELP['personal/sessions'], tokens: WINDOW_HELP['personal/tokens'] };
 
-export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose: () => void }) {
+export function PersonalSettings({ opened, wanted, onClose }: { opened: boolean; /** The option it is opened for. */ wanted?: Wanted; onClose: () => void }) {
   const { t } = useTranslation();
   const me = useMe().data;
   const qc = useQueryClient();
@@ -59,6 +60,12 @@ export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose
     else if (chosen !== undefined) previewTheme(chosen);
   }, [opened, chosen]);
   const [tab, setTab] = useState('general');
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!wanted) return;
+    setTab(wanted.tab ?? 'general');
+    return showOption(() => body.current, wanted);
+  }, [wanted]);
   const help = tab in HELP ? HELP[tab as keyof typeof HELP] : WINDOW_HELP.personal;
   if (!p) return null;
   const set = <K extends keyof Prefs>(k: K, v: Prefs[K]) => setP({ ...p, [k]: v });
@@ -66,7 +73,7 @@ export function PersonalSettings({ opened, onClose }: { opened: boolean; onClose
   return (
     <Modal opened={opened} onClose={onClose} title={<HelpTitle to={help}>{t('personal.title')}</HelpTitle>} size="lg" fullScreen={false}>
       <HelpTopic value={help}>
-      <Tabs value={tab} onChange={(v) => v && setTab(v)}>
+      <Tabs ref={body} value={tab} onChange={(v) => v && setTab(v)}>
         <Tabs.List mb="md" style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>
           {(['general', 'notifications', 'sessions', 'tokens'] as const).map((x) => (
             <Tabs.Tab key={x} value={x}>

@@ -6,6 +6,7 @@
 
 ### Improved
 
+- **Search finds single options.** Ctrl+K, or the magnifying glass, now finds every setting by its name or explanation, opens the right page or editor and marks the option. For one that several children, devices or policies have, it asks which one. The arrow keys work too.
 - **Contents in the help on phones.** The button opens the list of all documents, with the open one marked. Before, it only went to the start page of the help.
 
 ### Security

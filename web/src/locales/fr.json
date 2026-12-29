@@ -511,9 +511,12 @@
     "themeAuto": "Automatique (clair ou sombre comme cet appareil)"
   },
   "search": {
+    "inEach": "Dans chaque élément : {{what}}",
+    "inEvery": "Dans chaque élément",
     "none": "Aucun résultat",
     "open": "Rechercher",
-    "placeholder": "Rechercher dans les pages, les éléments et l’aide"
+    "placeholder": "Rechercher pages, options, éléments et aide",
+    "which": "Dans lequel ?"
   },
   "sec": {
     "changePassword": "Changer le mot de passe",

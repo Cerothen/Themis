@@ -6,6 +6,7 @@ import { Outlet, useLocation, useNavigate, useParams } from '@tanstack/react-rou
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCan, useLogout, useMe } from '../api/hooks';
+import type { Wanted } from '../lib/findOption';
 import { runsAsApp, useInstall } from '../lib/install';
 import { KtEditorStack, useEditor } from '../kit/KtEditorStack';
 import { appTree, pageById } from '../tree/appTree';
@@ -19,7 +20,7 @@ export function Shell() {
   const { t } = useTranslation();
   const [open, { toggle, close }] = useDisclosure(false);
   const [search, setSearch] = useState(false);
-  const [personal, setPersonal] = useState(false);
+  const [personal, setPersonal] = useState<{ wanted?: Wanted } | null>(null);
   const can = useCan();
   const me = useMe().data;
   const logout = useLogout();
@@ -66,7 +67,7 @@ export function Shell() {
               </Menu.Target>
               <Menu.Dropdown>
                 <Menu.Label>{me?.name}</Menu.Label>
-                <Menu.Item leftSection={<IconUserCog size={14} />} onClick={() => setPersonal(true)}>{t('personal.title')}</Menu.Item>
+                <Menu.Item leftSection={<IconUserCog size={14} />} onClick={() => setPersonal({})}>{t('personal.title')}</Menu.Item>
                 {!runsAsApp() && <Menu.Item leftSection={<IconDownload size={14} />} onClick={install ?? (() => notifications.show({ title: t('install.title'), message: t('install.how'), autoClose: 20_000 }))}>{t('install.title')}</Menu.Item>}
                 <Menu.Item leftSection={<IconLogout size={14} />} onClick={() => logout.mutate()}>{t('common.signOut')}</Menu.Item>
               </Menu.Dropdown>
@@ -104,10 +105,10 @@ export function Shell() {
         <KtEditorStack>
           <OpenFromLink />
           <Outlet />
-          <SearchPalette opened={search} setOpened={setSearch} />
+          <SearchPalette opened={search} setOpened={setSearch} openPersonal={(wanted) => setPersonal({ wanted })} />
         </KtEditorStack>
       </AppShell.Main>
-      <PersonalSettings opened={personal} onClose={() => setPersonal(false)} />
+      <PersonalSettings opened={!!personal} wanted={personal?.wanted} onClose={() => setPersonal(null)} />
     </AppShell>
   );
 }

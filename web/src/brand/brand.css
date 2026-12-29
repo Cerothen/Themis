@@ -28,3 +28,6 @@
   .kt-hop, .kt-breathe { animation: none; }
   .kt-wave { animation: none; opacity: 1; }
 }
+
+/* The option that was looked for with Ctrl+K. */
+[data-found] { background: var(--mantine-primary-color-light); box-shadow: 0 0 0 6px var(--mantine-primary-color-light); border-radius: var(--mantine-radius-md); transition: background .4s, box-shadow .4s; }

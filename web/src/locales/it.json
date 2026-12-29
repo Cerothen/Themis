@@ -511,9 +511,12 @@
     "themeAuto": "Automatico (chiaro o scuro come questo dispositivo)"
   },
   "search": {
+    "inEach": "In ogni elemento: {{what}}",
+    "inEvery": "In ogni elemento",
     "none": "Nessun risultato",
     "open": "Cerca",
-    "placeholder": "Cerca pagine, elementi e guida"
+    "placeholder": "Cerca pagine, opzioni, elementi e guida",
+    "which": "In quale?"
   },
   "sec": {
     "changePassword": "Cambia password",
