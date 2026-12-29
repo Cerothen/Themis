@@ -2,13 +2,17 @@ package app
 
 import (
 	"bytes"
+	"context"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
 	"github.com/Cerothen/themis/server/internal/ca"
@@ -634,5 +639,156 @@ func TestDeviceStaysWithItsOwn(t *testing.T) {
 	d.do("POST", v+"/events", obj{"events": flood}, 200, nil)
 	if n := len(in.take(a)); n == 0 || n > 40 {
 		t.Errorf("%d messages", n)
+	}
+}
+
+// A device says itself which app manages it. It must not thereby protect that app on other devices.
+func TestDeviceCantProtectApps(t *testing.T) {
+	_, c := startWithAdmin(t)
+	const v, game = "/api/device/v1", "com.some.game"
+	bad, good := enrolTablet(t, c, "packageName", game), enrolTablet(t, c, "packageName", "org.example.agent")
+	for _, d := range []*tablet{bad, good} {
+		d.do("PUT", v+"/apps", obj{"apps": []obj{{"package": game, "label": "Game", "launchable": true}, {"package": "org.example.agent", "label": "Agent", "launchable": false}}}, 200, nil)
+	}
+	for _, kind := range []string{"suspend_app", "uninstall_app", "backup_app"} {
+		send := func(d *tablet, pkg string, want int) {
+			t.Helper()
+			if code, got := c.code("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": kind, "payload": obj{"package": pkg}}); code != want {
+				t.Errorf("%s %s: %d %s", kind, pkg, code, got)
+			}
+		}
+		send(good, game, 201)
+		own := 409
+		if kind == "backup_app" {
+			own = 422
+		}
+		send(good, "org.example.agent", own)
+	}
+	var apps []obj
+	c.do("GET", "/api/v1/devices/"+good.id+"/apps", nil, 200, &apps)
+	for _, a := range apps {
+		if (a["own"] == true) != (a["package"] == "org.example.agent") {
+			t.Errorf("%v", a)
+		}
+	}
+}
+
+// An app that was let go of, such as on a stolen device that was set up again elsewhere, loses the
+// connection it has open, and with it the commands for its successor.
+func TestLetGoClosesConnection(t *testing.T) {
+	_, c := startWithAdmin(t)
+	pin := func(id string) string {
+		var o struct{ PIN string }
+		c.do("GET", "/api/v1/devices/"+id+"/pin", nil, 200, &o)
+		return o.PIN
+	}
+	for name, end := range map[string]func(d *tablet){
+		"set up again": func(d *tablet) { enrolWith(t, c, ticket(c, "deviceId", d.id), obj{"name": "Tablet"}) },
+		"offboarded": func(d *tablet) {
+			var cmd obj
+			c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "offboard", "payload": obj{}}, 201, &cmd)
+			d.do("POST", "/api/device/v1/commands/"+cmd["id"].(string)+"/result", obj{"ok": true, "result": obj{}}, 204, nil)
+		},
+		"force deleted": func(d *tablet) { c.do("DELETE", "/api/v1/devices/"+d.id+"?pin="+pin(d.id), nil, 200, nil) },
+	} {
+		d := enrolTablet(t, c)
+		ws := dialWS(t, d.client, "/api/device/v1/ws")
+		end(d)
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		var err error
+		for err == nil {
+			_, _, err = ws.Read(ctx)
+		}
+		cancel()
+		if websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
+			t.Errorf("%s: the old connection stayed: %v", name, err)
+		}
+	}
+}
+
+// What a device says over its connection passes the same checks as any request, or isn't heard.
+func TestConnectionTakesNoStatus(t *testing.T) {
+	a, c := startWithAdmin(t)
+	d := enrolTablet(t, c)
+	ws := dialWS(t, d.client, "/api/device/v1/ws")
+	others := make([]obj, 5000)
+	for i := range others {
+		others[i] = obj{"package": strings.Repeat("x", 100), "off": false}
+	}
+	_ = wsjson.Write(t.Context(), ws, obj{"type": "status", "data": obj{"controlTier": "device_owner", "packageName": strings.Repeat("y", 10000), "otherAgents": others}})
+	_ = ws.Ping(ws.CloseRead(t.Context())) // it has been read by then
+	if n := count(t, a, `SELECT length(package_name) + length(other_agents_json) FROM device WHERE id = ?`, d.id); n > 1000 {
+		t.Errorf("%d bytes were stored", n)
+	}
+}
+
+// Who may only read a child's reports doesn't learn the names of devices, policies and the
+// family's Bluetooth devices from them.
+func TestReportNamesOnlyWhatOneMaySee(t *testing.T) {
+	_, admin := startWithAdmin(t)
+	child := newChild(admin, "Sam")
+	d := enrolWith(t, admin, ticket(admin), obj{"name": "SecretTablet"})
+	d.assign(admin, child)
+	car := createdID(admin, "/api/v1/policies", obj{"name": "SecretPolicy", "kind": "child", "os": "android", "settings": obj{}, "items": []obj{},
+		"triggers": obj{"op": "any", "items": []obj{{"kind": "bluetooth_connected", "name": "SecretCar"}}}})
+	admin.do("POST", "/api/v1/locks", obj{"kind": "child", "id": child}, 200, nil)
+	admin.do("PUT", "/api/v1/children/"+child+"/policies", obj{"policyIds": []string{car}}, 200, nil)
+	now := time.Now().UTC()
+	d.do("PUT", "/api/device/v1/now", obj{"childId": child, "state": "unlimited", "activePolicies": []string{car}}, 204, nil)
+	d.do("POST", "/api/device/v1/events", obj{"events": []obj{{"type": "app_time", "childId": child, "package": "x", "seconds": 5, "at": now.Add(-10 * time.Second).Format(time.RFC3339)}}}, 200, nil)
+	reader, _ := signInAs(admin, "reader", permGroup(admin, "Readers", allow("reports.view"), []string{child}, nil))
+	path := "/api/v1/reports/app-times?childId=" + child + "&from=" + now.AddDate(0, 0, -1).Format(time.DateOnly) + "&to=" + now.Format(time.DateOnly)
+	for _, c := range []*client{admin, reader} {
+		_, got := c.code("GET", path, nil)
+		for _, name := range []string{"SecretTablet", "SecretPolicy", "SecretCar"} {
+			if strings.Contains(got, name) != (c == admin) {
+				t.Errorf("%s, admin %v: %s", name, c == admin, got)
+			}
+		}
+	}
+}
+
+// What a device goes on sending while its backup is being checked doesn't end up in the library.
+func TestBackupStaysAsChecked(t *testing.T) {
+	_, c := startWithAdmin(t)
+	small, err := os.ReadFile("testdata/small.apk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const v = "/api/device/v1"
+	pkg := putSoftware(t, c, "small.apk", small, nil, 201)["packageName"].(string)
+	d := enrolTablet(t, c)
+	d.do("PUT", v+"/apps", obj{"apps": []obj{{"package": pkg, "label": "Small", "launchable": true}}}, 200, nil)
+	for i := range 60 {
+		file, other := zipped(t, small, bytes.Repeat([]byte{byte(i)}, 9<<10)), zipped(t, small, bytes.Repeat([]byte("x"), 9<<10))
+		var cmd obj
+		c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "backup_app", "payload": obj{"package": pkg}}, 201, &cmd)
+		id := cmd["id"].(string)
+		d.raw("PUT", v+"/app-backups/"+id+"?offset=0&total="+strconv.Itoa(len(file)), "application/octet-stream", file, 200)
+		var stop atomic.Bool
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			for !stop.Load() {
+				req, _ := http.NewRequest("PUT", d.base+v+"/app-backups/"+id+"?offset=0&total="+strconv.Itoa(len(other)), bytes.NewReader(other))
+				req.Header.Set("Content-Type", "application/octet-stream")
+				req.Header.Set("Authorization", "Bearer "+d.token)
+				if res, err := d.http.Do(req); err == nil {
+					_ = res.Body.Close()
+				}
+			}
+		})
+		sum := sha256.Sum256(file)
+		d.do("POST", v+"/commands/"+id+"/result", obj{"ok": true, "result": obj{"sha256": hex.EncodeToString(sum[:])}}, 204, nil)
+		stop.Store(true)
+		wg.Wait()
+	}
+	var files []obj
+	c.do("GET", "/api/v1/app-files", nil, 200, &files)
+	for _, f := range files {
+		c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "install_app", "payload": obj{"source": "file", "id": f["id"]}}, 201, nil)
+		sum := sha256.Sum256(d.raw("GET", v+"/app-files/"+f["id"].(string), "", nil, 200))
+		if hex.EncodeToString(sum[:]) != f["sha256"] {
+			t.Errorf("%v isn't what was checked", f["fileName"])
+		}
 	}
 }

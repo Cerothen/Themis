@@ -203,7 +203,7 @@ type PolicyTime struct {
 	ChildID   string               `json:"childId"`
 	DeviceID  string               `json:"deviceId"`
 	PolicyID  string               `json:"policyId"`
-	Name      string               `json:"name"`
+	Name      string               `json:"name" doc:"Empty, like the names of triggers, for who can see neither policies nor the child's page"`
 	Position  int                  `json:"position" doc:"Its place among the linked policies; the lowest decides first"`
 	Triggered bool                 `json:"triggered" doc:"It applies only while its triggers are met"`
 	Triggers  []devices.MetTrigger `json:"triggers,omitempty" doc:"Those that were met; missing when the device's app is too old to tell"`

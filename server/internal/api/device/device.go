@@ -525,13 +525,16 @@ func tellNews(ctx context.Context, d *Deps, before *devices.Device, now devices.
 	}
 }
 
-// letGo ends what the apps of devices may do here.
+// letGo ends what the apps of devices may do here, and the connections they have open.
 func letGo(ctx context.Context, d *Deps, why string, devs ...string) error {
 	for _, id := range devs {
 		if err := d.CA.Revoke(ctx, d.DB, id, why, d.Now()); err != nil {
 			return err
 		}
 		d.Logs.Forget(id)
+		if d.Hub != nil {
+			d.Hub.Drop(id)
+		}
 	}
 	return nil
 }

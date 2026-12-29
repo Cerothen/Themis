@@ -8,12 +8,13 @@ import (
 // their own (package appid).
 const defaultAgent = "io.github.cerothen.themis"
 
-// isOwn is the condition that an app id is the app that manages devices: the Android app, built in
-// or under the name a device reports, and on Windows its program, its folder (older versions list that) or its entry
+// isOwn is the condition that an app id is the app that manages a device: the Android app, built in,
+// from this server, or under the name that this very device reports (what one says about itself
+// must not protect an app on others), and on Windows its program, its folder (older versions list that) or its entry
 // under Installed apps (names: agents/windows/win/brand.go).
-func isOwn(id string) string {
+func isOwn(id, device string) string {
 	return `(` + id + ` IN (SELECT '` + defaultAgent + `' UNION SELECT package_name FROM agent_package WHERE package_name <> ''
-		UNION SELECT package_name FROM device WHERE package_name <> '')
+		UNION SELECT x.package_name FROM device x JOIN device y ON y.id = ` + device + ` WHERE x.package_name <> '' AND (x.id IN (y.id, y.parent_id) OR x.parent_id = y.id))
 		OR lower(` + id + `) IN ('themis', 'themis-agent.exe', 'themisagent') OR ` + id + ` LIKE '%\themis\*' OR ` + id + ` LIKE '%\themis-agent.exe' OR ` + id + ` LIKE '%\themisagent')`
 }
 
@@ -79,7 +80,7 @@ func (s *Service) SetApps(ctx context.Context, deviceID string, apps []Installed
 
 // Apps lists what a device has installed, launchable apps first.
 func (s *Service) Apps(ctx context.Context, deviceID string) ([]InstalledApp, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT d.package_name, a.label, d.version, a.is_system, a.category, d.launchable, d.state, d.wakes, d.home, `+isOwn("d.package_name")+`
+	rows, err := s.DB.QueryContext(ctx, `SELECT d.package_name, a.label, d.version, a.is_system, a.category, d.launchable, d.state, d.wakes, d.home, `+isOwn("d.package_name", "d.device_id")+`
 		FROM device_app d JOIN app a ON a.package_name = d.package_name
 		WHERE d.device_id = ? ORDER BY d.launchable DESC, lower(a.label), d.package_name`, deviceID)
 	if err != nil {
@@ -97,9 +98,9 @@ func (s *Service) Apps(ctx context.Context, deviceID string) ([]InstalledApp, er
 	return out, rows.Err()
 }
 
-// IsOwnApp reports whether pkg is the app that manages devices.
-func (s *Service) IsOwnApp(ctx context.Context, pkg string) (own bool, err error) {
-	err = s.DB.QueryRowContext(ctx, `SELECT `+isOwn("?1"), pkg).Scan(&own)
+// IsOwnApp reports whether pkg is the app that manages a device.
+func (s *Service) IsOwnApp(ctx context.Context, deviceID, pkg string) (own bool, err error) {
+	err = s.DB.QueryRowContext(ctx, `SELECT `+isOwn("?1", "?2"), pkg, deviceID).Scan(&own)
 	return own, err
 }
 

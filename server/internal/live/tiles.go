@@ -100,7 +100,8 @@ func readTiles(b []byte) (t tiles, ok bool) {
 		if size > int64(len(b)) {
 			return t, false
 		}
-		p.jpeg, b = b[:size], b[size:]
+		// A copy, as the rest of the message isn't kept with it.
+		p.jpeg, b = bytes.Clone(b[:size]), b[size:]
 		c, err := jpeg.DecodeConfig(bytes.NewReader(p.jpeg))
 		if err != nil || c.Width != min(n, tileRow)*tileCell || c.Height != (n+tileRow-1)/tileRow*tileCell {
 			return t, false
@@ -187,6 +188,13 @@ func (f *frame) add(t tiles, seq int64) bool {
 	if t.number != f.number+1 {
 		return t.number <= f.number // one that came a second time
 	}
+	n := 0
+	for _, p := range t.parts {
+		n += len(p.tiles)
+	}
+	if n > across(t.w)*across(t.h) || f.full() {
+		return false
+	}
 	f.number = t.number
 	if f.owner == nil {
 		f.owner = make([]*part, across(t.w)*across(t.h))
@@ -194,10 +202,12 @@ func (f *frame) add(t tiles, seq int64) bool {
 	for _, p := range t.parts {
 		p.seq = seq
 		f.stored += len(p.jpeg)
+		f.tiles += len(p.tiles)
 		for _, i := range p.tiles {
 			if o := f.owner[i]; o != nil {
 				if o.left--; o.left == 0 {
 					f.stored -= len(o.jpeg)
+					f.tiles -= len(o.tiles)
 				}
 			}
 			f.owner[i] = p
@@ -215,4 +225,12 @@ func (f *frame) add(t tiles, seq int64) bool {
 }
 
 // heavy says that a new viewer would need much more than a whole picture.
-func (f *frame) heavy() bool { return f.stored > 2*len(f.whole.jpeg)+128<<10 }
+func (f *frame) heavy() bool {
+	return f.stored > 2*len(f.whole.jpeg)+128<<10 || f.tiles > 4*len(f.owner)
+}
+
+// full says that the device didn't send a whole picture although it was asked to for a while. Each
+// part costs memory, and has to be unpacked for whoever wants the picture as one.
+func (f *frame) full() bool {
+	return f.stored > 4*len(f.whole.jpeg)+2<<20 || f.tiles > 8*len(f.owner)
+}

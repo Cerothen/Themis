@@ -7,3 +7,14 @@
 ### Improved
 
 - **Contents in the help on phones.** The button opens the list of all documents, with the open one marked. Before, it only went to the start page of the help.
+
+### Security
+
+A second penetration test covered everything added since December 25. The holes it found are closed, each with a test that runs before every release. All but the last two needed a device whose app somebody had tampered with:
+
+- A small, damaged app sent as a backup could stop the server.
+- An app that was replaced by setting its device up again, or deleted, kept its open connection and could still receive commands.
+- A device could protect any app on all other devices from being suspended or uninstalled.
+- A device could fill the server's memory through the live view, store far too much through its connection, or swap a backup after it was checked.
+- The usage report named devices, policies and Bluetooth devices to people who may only read a child's reports.
+- On Windows, deleting a folder above that of Themis could take its files along.

@@ -123,7 +123,7 @@ func (d *Deps) Required(ctx context.Context, device string) ([]RequiredApp, erro
 
 	kept := out[:0]
 	for _, r := range out {
-		if own, err := d.Devices.IsOwnApp(ctx, r.Package); err != nil {
+		if own, err := d.Devices.IsOwnApp(ctx, device, r.Package); err != nil {
 			return nil, err
 		} else if own {
 			continue

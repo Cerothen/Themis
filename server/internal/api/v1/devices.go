@@ -419,7 +419,7 @@ func registerDevices(api huma.API, d *Deps) {
 					ID      string `json:"id"`
 				}
 				_ = json.Unmarshal(in.Body.Payload, &a)
-				if own, err := d.Devices.IsOwnApp(ctx, cmp.Or(a.Package, a.ID)); err != nil {
+				if own, err := d.Devices.IsOwnApp(ctx, in.ID, cmp.Or(a.Package, a.ID)); err != nil {
 					return nil, err
 				} else if own {
 					return nil, huma.Error409Conflict("own_app")
@@ -584,6 +584,9 @@ func registerDevices(api huma.API, d *Deps) {
 				uses = []entity.Use{}
 			}
 			d.Logs.Forget(in.ID)
+			if d.Hub != nil {
+				d.Hub.Drop(in.ID)
+			}
 			d.Audit(ctx, "device.force_deleted", "device/"+in.ID, map[string]any{"removedFrom": uses})
 			d.Changed(ctx, "device", in.ID)
 			return &struct{ Body crud.DeleteResult }{crud.DeleteResult{RemovedFrom: crud.Known(p, uses)}}, nil

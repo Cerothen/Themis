@@ -4,6 +4,7 @@ package release
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -24,7 +25,7 @@ type Info struct {
 }
 
 // Inspect reads an APK's package, version and checksum.
-func Inspect(path string) (*Info, error) {
+func Inspect(path string) (info *Info, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -34,6 +35,14 @@ func Inspect(path string) (*Info, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := check(f, fi.Size()); err != nil {
+		return nil, fmt.Errorf("not an APK: %w", err)
+	}
+	defer func() { // the library trusts the numbers in the file
+		if recover() != nil {
+			info, err = nil, errors.New("not an APK: it is damaged")
+		}
+	}()
 	pkg, err := apk.OpenZipReader(f, fi.Size())
 	if err != nil {
 		return nil, fmt.Errorf("not an APK: %w", err)

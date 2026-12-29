@@ -136,7 +136,7 @@ function AppTimes({ query, system }: { query: Days & { childId: string[] }; syst
     const all = q.data?.times ?? [];
     const times = all.filter((x) => system || !x.system);
     const labels = new Map(times.map((x) => [x.package, x.label || x.package]));
-    const devices = new Map(times.map((x) => [x.deviceId, x.device]));
+    const devices = new Map(times.map((x) => [x.deviceId, x.device || t('rep.device')]));
     // What began before the first day or goes on after the last one is cut there.
     const cut = <T extends { start: string; end: string }>(list: T[]) => list.map((x) => ({ ...x, start: Math.max(range[0], Date.parse(x.start)), end: Math.min(range[1], Date.parse(x.end)) })).filter((x) => x.end > x.start);
     const spans = cut(times);
@@ -154,13 +154,13 @@ function AppTimes({ query, system }: { query: Days & { childId: string[] }; syst
       return [
         { key: 'windows', pieces: of(key, windows).map((w) => ({ start: w.start, end: w.end, name: windowName(w), color: color(w), lines: [t(`kid.mode.${w.mode}`)] })) },
         ...ids.map((id) => ({ key: id, pieces: mine.filter((p) => p.policyId === id).map((p) => ({
-          start: p.start, end: p.end, name: p.name, color: POLICY[p.triggered ? 1 : 0],
-          lines: [!p.triggered ? t('rep.policyAlways') : p.triggers?.length ? t('rep.policyBecause', { what: p.triggers.map(trigger).join(', ') }) : t('rep.policyUnknown')],
+          start: p.start, end: p.end, name: p.name || t('rep.policy'), color: POLICY[p.triggered ? 1 : 0],
+          lines: [!p.triggered ? t('rep.policyAlways') : p.triggers?.length ? t('rep.policyBecause', { what: p.triggers.map((x) => (x.name ? trigger(x) : t(`trg.kind.${x.kind}`))).join(', ') }) : t('rep.policyUnknown')],
         })) })),
       ].filter((b) => b.pieces.length);
     };
     const lanes = [...by].map(([key, list]) => ({
-      key, spans: list, screen: screenTimes(of(key, on)), bars: bars(key), name: query.childId.length > 1 ? `${kid(list[0].childId)} · ${list[0].device}` : list[0].device,
+      key, spans: list, screen: screenTimes(of(key, on)), bars: bars(key), name: query.childId.length > 1 ? `${kid(list[0].childId)} · ${devices.get(list[0].deviceId)}` : devices.get(list[0].deviceId)!,
     })).sort((a, b) => a.name.localeCompare(b.name));
     const legend = [
       ...(['no_access', 'time_limited', 'unlimited', 'pause'] as const).filter((m) => windows.some((w) => w.mode === m)).map((m) => ({ name: t(`kid.mode.${m}`), color: HUES[m][0] })),

@@ -46,7 +46,7 @@ type UsageReport struct {
 type AppTime struct {
 	ChildID  string `json:"childId"`
 	DeviceID string `json:"deviceId"`
-	Device   string `json:"device" doc:"The device's name"`
+	Device   string `json:"device" doc:"The device's name; empty for who can't see the device"`
 	Package  string `json:"package"`
 	Label    string `json:"label,omitempty"`
 	System   bool   `json:"system" doc:"Part of the system, as in the usage report"`
@@ -315,6 +315,27 @@ func registerReports(api huma.API, d *Deps) {
 			policies, windows, err := d.ruleTimes(ctx, string(ids), span.Since, span.Before)
 			if err != nil {
 				return nil, err
+			}
+			// What runs a child's day may be shared with others: names go only to who may see the thing.
+			p := auth.FromContext(ctx)
+			for i := range list {
+				if !p.CanSeeDevice(list[i].DeviceID) {
+					list[i].Device = ""
+				}
+			}
+			known := func(child string) bool { return p.Can("policies.view") || p.CanChild("children.view", child) }
+			for i := range policies {
+				if v := &policies[i]; !known(v.ChildID) {
+					v.Name = ""
+					for n := range v.Triggers {
+						v.Triggers[n].Name = ""
+					}
+				}
+			}
+			for i := range windows {
+				if !known(windows[i].ChildID) {
+					windows[i].Name = ""
+				}
 			}
 			return &struct{ Body AppTimes }{AppTimes{list[:min(len(list), maxAppTimes)], more, policies, windows}}, nil
 		})

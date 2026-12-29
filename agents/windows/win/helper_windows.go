@@ -883,7 +883,8 @@ func (h *helper) watch() {
 			}
 		}
 		// A film keeps the screen on for somebody who only watches. A game does so by itself.
-		if n := min(idle(), pad.idle()); !displayWanted() || known.has(files[r.PID]) {
+		// A browser never counts as a game: the list is the account's own, so a child could add one.
+		if n := min(idle(), pad.idle()); !displayWanted() || browsers[names[r.PID]] == "" && known.has(files[r.PID]) {
 			r.Idle = n.Milliseconds()
 		}
 		last = r

@@ -23,7 +23,7 @@ func (d *Deps) checkBackup(ctx context.Context, device string, c *CommandRequest
 		return unprocessable("give a package id such as com.example.app")
 	}
 	// Its installer may hold a device's own settings; versions of it are kept under Agents.
-	if own, err := d.Devices.IsOwnApp(ctx, in.Package); err != nil {
+	if own, err := d.Devices.IsOwnApp(ctx, device, in.Package); err != nil {
 		return err
 	} else if own {
 		return unprocessable("the app that manages the device is kept under Agents")

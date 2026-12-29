@@ -36,6 +36,9 @@ const (
 
 const deviceAdmin = "android.permission.BIND_DEVICE_ADMIN"
 
+// maxEntry bounds what is unpacked into memory: a few kilobytes can become gigabytes.
+const maxEntry = 64 << 20
+
 var errManifest = errors.New("the app's manifest can't be read")
 
 // Rename returns a copy of the device app under another app id, without a signature: Sign it
@@ -53,7 +56,7 @@ func Rename(apk []byte, to string) ([]byte, error) {
 	if err != nil {
 		return nil, errManifest
 	}
-	raw, err := io.ReadAll(manifest)
+	raw, err := io.ReadAll(io.LimitReader(manifest, maxEntry))
 	_ = manifest.Close()
 	if err != nil {
 		return nil, err
@@ -108,7 +111,11 @@ func readEntry(f *zip.File) ([]byte, error) {
 		return nil, err
 	}
 	defer r.Close()
-	return io.ReadAll(r)
+	b, err := io.ReadAll(io.LimitReader(r, maxEntry+1))
+	if len(b) > maxEntry {
+		return nil, errors.New("too large")
+	}
+	return b, err
 }
 
 // align pads an entry that is stored as it is, so that Android can map it from the file.

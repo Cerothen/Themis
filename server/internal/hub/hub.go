@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -172,6 +171,18 @@ func (h *Hub) NotifyOtherDevices(typ, except string) {
 	}
 }
 
+// Drop closes the connection of a device that was let go of or set up again: the app that opened it
+// must not get what is meant for the next one.
+func (h *Hub) Drop(deviceID string) {
+	h.mu.Lock()
+	c := h.devConn[deviceID]
+	delete(h.devConn, deviceID)
+	h.mu.Unlock()
+	if c != nil {
+		go c.ws.Close(websocket.StatusPolicyViolation, "signed out")
+	}
+}
+
 // ErrOffline means the device has no live connection.
 var ErrOffline = errors.New("the device is not connected")
 
@@ -233,7 +244,7 @@ func keepalive(ctx context.Context, ws *websocket.Conn, still func() bool) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if still != nil && !still() {
+			if !still() {
 				_ = ws.Close(websocket.StatusPolicyViolation, "signed out")
 				return
 			}
@@ -278,7 +289,7 @@ func (h *Hub) ServeDevice(w http.ResponseWriter, r *http.Request, deviceID strin
 		h.EventDevice("device.status", map[string]any{"id": deviceID, "online": false}, deviceID)
 	}()
 
-	go keepalive(ctx, ws, nil)
+	go keepalive(ctx, ws, func() bool { return h.Devices.Known(ctx, deviceID) })
 
 	// Flush anything queued while the device was away, oldest first.
 	if pending, err := h.Devices.Commands(ctx, deviceID, true, 200); err == nil {
@@ -314,24 +325,12 @@ func (h *Hub) ServeDevice(w http.ResponseWriter, r *http.Request, deviceID strin
 		if json.Unmarshal(b, &m) != nil {
 			return
 		}
+		// Text only shows that the device is there. What it has to say goes through the API, which checks it.
 		h.Devices.Touch(ctx, deviceID)
-		switch m.Type {
-		case "status":
-			var st devices.Status
-			if json.Unmarshal(m.Data, &st) == nil {
-				st.Users = nil // accounts come and go with the check-in
-				if _, _, err := h.Devices.Checkin(ctx, deviceID, st); err == nil {
-					h.EventDevice("device.status", map[string]any{"id": deviceID, "online": true, "controlTier": st.ControlTier, "battery": st.Battery}, deviceID)
-				}
-			}
-		case "pong", "ping":
-		default:
-			slog.Debug("unknown device message", "type", m.Type, "device", deviceID)
-		}
 	}
 }
 
-// recheck is how often an open connection of a guardian is asked who it belongs to.
+// recheck is how often an open connection is asked who it belongs to, and whether they still may.
 var recheck = 30 * time.Second
 
 // CheckEvery changes that for a test; call what it returns to set it back.

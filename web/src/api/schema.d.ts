@@ -4162,7 +4162,7 @@ export interface components {
             childId: string;
             /** @description The child's time was running. When that changes while an app is open, a new entry starts */
             counted: boolean;
-            /** @description The device's name */
+            /** @description The device's name; empty for who can't see the device */
             device: string;
             deviceId: string;
             /** Format: date-time */
@@ -7018,6 +7018,7 @@ export interface components {
              * @description Now, when it still applies
              */
             end: string;
+            /** @description Empty, like the names of triggers, for who can see neither policies nor the child's page */
             name: string;
             policyId: string;
             /**

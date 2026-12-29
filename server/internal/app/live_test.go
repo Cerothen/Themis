@@ -131,7 +131,7 @@ func eventually(t *testing.T, what string, ok func() bool) {
 func TestLiveConnections(t *testing.T) {
 	a, c := startWithAdmin(t)
 	d := enrolTablet(t, c)
-	web := dialWS(t, c, "/api/v1/ws")
+	_ = dialWS(t, c, "/api/v1/ws") // a page that listens
 	online := func(want bool) func() bool {
 		return func() bool {
 			var st obj
@@ -162,14 +162,6 @@ func TestLiveConnections(t *testing.T) {
 	c.do("POST", "/api/v1/devices/"+d.id+"/commands", obj{"kind": "ring", "payload": obj{}}, 201, nil)
 	if m := next(t, ws, "command"); m["data"].(obj)["kind"] != "ring" {
 		t.Fatalf("got %v", m)
-	}
-
-	// A status over the socket is a check-in.
-	_ = wsjson.Write(t.Context(), ws, obj{"type": "status", "data": obj{"controlTier": "accessibility", "timezone": "America/Toronto", "agentVersion": "d26.12.210000", "battery": 42}})
-	for {
-		if m := next(t, web, "device.status"); m["data"].(obj)["controlTier"] == "accessibility" {
-			break
-		}
 	}
 
 	// A second connection of the same device replaces the first.

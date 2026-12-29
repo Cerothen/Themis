@@ -51,11 +51,44 @@ func (a *Agent) safe(path string) (string, error) {
 		own = a.dir
 	}
 	for _, x := range []string{p, real} {
-		if x = strings.ToLower(x); x == strings.ToLower(own) || strings.HasPrefix(x, strings.ToLower(own)+string(filepath.Separator)) {
+		if inside(x, own) {
 			return "", errors.New("this folder is off limits")
 		}
 	}
 	return p, nil
+}
+
+// inside reports whether path is dir or lies in it, however the two are written.
+func inside(path, dir string) bool {
+	p, d := strings.ToLower(filepath.Clean(path)), strings.ToLower(filepath.Clean(dir))
+	return p == d || strings.HasPrefix(p, strings.TrimSuffix(d, string(filepath.Separator))+string(filepath.Separator))
+}
+
+// change refuses what would change the agent itself: its program, which runs as the system, and,
+// for something that goes away, the folders above the program and above the agent's own files.
+func (a *Agent) change(path string, away bool) error {
+	if err := direct(path); err != nil {
+		return err
+	}
+	names := []string{path}
+	if real, err := filepath.EvalSymlinks(path); err == nil { // also a short name, such as PROGRA~1
+		names = append(names, real)
+	}
+	own := []string{a.dir}
+	if self, err := os.Executable(); err == nil {
+		own = append(own, filepath.Dir(self))
+	}
+	for _, dir := range own {
+		if real, err := filepath.EvalSymlinks(dir); err == nil {
+			dir = real
+		}
+		for _, p := range names {
+			if inside(p, dir) || away && inside(dir, p) {
+				return errors.New("the app that manages this computer is there; it can't be changed")
+			}
+		}
+	}
+	return nil
 }
 
 // direct refuses to change something behind a link. A child can turn a folder of theirs into a link
@@ -108,7 +141,7 @@ func (a *Agent) files(ctx context.Context, kind string, p payload) (map[string]a
 	case "file_list":
 		return list(path)
 	case "file_mkdir":
-		if err := direct(path); err != nil {
+		if err := a.change(path, false); err != nil {
 			return nil, err
 		}
 		return said(""), os.MkdirAll(path, 0o755)
@@ -116,7 +149,7 @@ func (a *Agent) files(ctx context.Context, kind string, p payload) (map[string]a
 		if filepath.Dir(path) == path {
 			return nil, errors.New("a whole drive can't be deleted")
 		}
-		if err := direct(path); err != nil {
+		if err := a.change(path, true); err != nil {
 			return nil, err
 		}
 		if _, err := os.Lstat(path); err != nil {
@@ -126,7 +159,7 @@ func (a *Agent) files(ctx context.Context, kind string, p payload) (map[string]a
 	case "file_get":
 		return said(""), a.sendFile(ctx, p.TransferID, path)
 	case "file_put":
-		if err := direct(path); err != nil {
+		if err := a.change(path, false); err != nil {
 			return nil, err
 		}
 		return said(""), a.takeFile(ctx, p.TransferID, path, p.Size, p.SHA256)

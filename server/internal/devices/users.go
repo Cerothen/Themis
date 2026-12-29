@@ -245,6 +245,12 @@ func (d *Device) Merge(u *Device) {
 	}
 }
 
+// Known reports whether a device is here and has an app that may speak for it. An error isn't a no.
+func (s *Service) Known(ctx context.Context, deviceID string) (known bool) {
+	err := s.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM device WHERE id = ? AND released_at IS NULL)`, deviceID).Scan(&known)
+	return known || err != nil
+}
+
 // Release marks a device whose app was let go to be set up again, and returns the devices of its
 // user accounts, for the caller to remove.
 func (s *Service) Release(ctx context.Context, deviceID string) ([]string, error) {

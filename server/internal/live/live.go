@@ -43,6 +43,7 @@ type frame struct {
 	owner          []*part // of each tile, the last part that has it
 	number         uint32  // how many messages with parts came since the whole picture
 	stored         int     // bytes of the parts
+	tiles          int     // tiles in the parts, with those that were replaced
 	joined         []byte  // the picture as one JPEG, once somebody asked for number joinedSeq
 	joinedSeq      int64
 	seq            int64
@@ -158,7 +159,7 @@ func (l *Frames) Put(id string, b []byte, now time.Time) (keep, wantWhole bool) 
 	} else {
 		ok = true
 		f.whole = newWhole(b, seq)
-		f.parts, f.owner, f.number, f.stored, f.joined = nil, nil, 0, 0, nil
+		f.parts, f.owner, f.number, f.stored, f.tiles, f.joined = nil, nil, 0, 0, 0, nil
 	}
 	if ok {
 		f.seq, f.at = seq, now

@@ -20,6 +20,9 @@ import (
 // saving lets one backup at a time into the library, so that an answer a device repeats waits for the first.
 var saving sync.Mutex
 
+// writing keeps a part from being written into a file that is on its way into the library.
+var writing sync.Mutex
+
 // openBackup returns a backup_app command that waits for the calling device, or nil.
 func openBackup(ctx context.Context, d *Deps, dev, id string) (*devices.Command, error) {
 	c, err := d.Devices.Command(ctx, id)
@@ -63,6 +66,8 @@ func registerBackups(api huma.API, d *Deps, tags []string) {
 			if in.Offset+int64(len(in.RawBody)) > in.Total {
 				return nil, huma.Error422UnprocessableEntity("more bytes than the stated total")
 			}
+			writing.Lock()
+			defer writing.Unlock()
 			file := d.TransferFile(c.ID)
 			if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
 				return nil, err
@@ -101,18 +106,32 @@ func finishBackup(ctx context.Context, d *Deps, dev, id string, r *CommandResult
 		return func() {}, err
 	}
 	saving.Lock()
-	defer func() {
-		if err != nil {
+	ended := false
+	defer func() { // also after a panic
+		if !ended {
 			saving.Unlock()
 		}
 	}()
 	// Another request may have ended it in the meantime.
-	if c, err = openBackup(ctx, d, dev, id); err != nil || c == nil {
-		return saving.Unlock, err
+	if c, err = openBackup(ctx, d, dev, id); err != nil {
+		return nil, err
 	}
-	file := d.TransferFile(c.ID)
+	if c == nil {
+		return func() {}, nil
+	}
+	// Under another name, so that parts sent from now on don't change what is checked.
+	sent := d.TransferFile(c.ID)
+	file := sent + ".all"
+	writing.Lock()
+	err = os.Rename(sent, file)
+	writing.Unlock()
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	defer os.Remove(sent)
 	defer os.Remove(file)
 	if !r.OK {
+		ended = true
 		return saving.Unlock, nil
 	}
 	var p v1.BackupRequest
@@ -140,6 +159,9 @@ func finishBackup(ctx context.Context, d *Deps, dev, id string, r *CommandResult
 			d.InstallRequired(ctx, "")
 		}
 	}
-	r.Result, err = json.Marshal(out)
-	return saving.Unlock, err
+	if r.Result, err = json.Marshal(out); err != nil {
+		return nil, err
+	}
+	ended = true
+	return saving.Unlock, nil
 }

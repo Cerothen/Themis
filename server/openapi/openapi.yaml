@@ -259,7 +259,7 @@ components:
           description: The child's time was running. When that changes while an app is open, a new entry starts
           type: boolean
         device:
-          description: The device's name
+          description: The device's name; empty for who can't see the device
           type: string
         deviceId:
           type: string
@@ -6619,6 +6619,7 @@ components:
           format: date-time
           type: string
         name:
+          description: Empty, like the names of triggers, for who can see neither policies nor the child's page
           type: string
         policyId:
           type: string

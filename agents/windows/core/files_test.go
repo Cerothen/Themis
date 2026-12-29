@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 )
 
 // A child makes a folder of theirs a link to one that only the service may write to, and waits for
@@ -57,5 +58,43 @@ func TestDrivePaths(t *testing.T) {
 		if got != want || (err == nil) != (want != "") {
 			t.Errorf("%q: %q, %v; want %q", in, got, err, want)
 		}
+	}
+}
+
+// Nobody who may only handle files takes the service's own ones away, not by the folder above them
+// either, or puts another program in its place, which would run as the system.
+func TestOwnFoldersStay(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &Agent{dir: filepath.Join(root, "data", "agent"), filesUntil: time.Now().Add(time.Hour)}
+	if err := os.MkdirAll(a.dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if self, err = filepath.EvalSymlinks(self); err != nil {
+		t.Fatal(err)
+	}
+	try := func(kind, path string, want bool) {
+		t.Helper()
+		_, err := a.files(t.Context(), kind, payload{Path: filepath.ToSlash(path)})
+		if (err == nil) != want {
+			t.Errorf("%s %s: %v", kind, path, err)
+		}
+	}
+	try("file_delete", filepath.Join(root, "data"), false)
+	try("file_delete", root, false)
+	try("file_delete", filepath.Join(root, "data", "agent"), false)
+	try("file_mkdir", filepath.Join(filepath.Dir(self), "x"), false)
+	try("file_put", self, false)
+	try("file_delete", self, false)
+	try("file_mkdir", filepath.Join(root, "data", "other"), true)
+	try("file_delete", filepath.Join(root, "data", "other"), true)
+	if _, err := os.Stat(filepath.Join(root, "data", "agent")); err != nil {
+		t.Error(err)
 	}
 }
