@@ -43,6 +43,23 @@ test('the help page: contents, links, pictures, search', async ({ app: { page } 
   await expect(page).toHaveURL(/notifications\.md#targets$/);
 });
 
+test('on a phone, Contents shows the list of documents', async ({ app: { page } }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/help');
+  await expect(page.getByRole('heading', { name: 'Help', level: 1 })).toBeVisible();
+  const contents = page.getByRole('dialog', { name: 'Contents' });
+  await page.getByRole('button', { name: 'Contents' }).click();
+  await contents.getByRole('link', { name: 'Schedules and holidays' }).click();
+  await expect(page).toHaveURL(/schedules\.md$/);
+  await expect(contents).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Schedules and holidays', level: 1 })).toBeInViewport();
+  // It shows where one is, also from far down, and Escape puts it away.
+  await page.getByRole('button', { name: 'Contents' }).click();
+  await expect(contents.locator('a[data-active]')).toHaveText('Schedules and holidays');
+  await page.keyboard.press('Escape');
+  await expect(contents).toHaveCount(0);
+});
+
 test('help beside an editor keeps what was typed, and closes on its own', async ({ page, app }) => {
   await page.goto('/groups');
   await app.button('New software group').click();

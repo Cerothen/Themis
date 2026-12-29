@@ -40,6 +40,7 @@ The state of a device is one word everywhere (`state` in `/live` and `/devices/{
 The user guide in `docs/guide` (and the spec it links to) is built into the app as it is, so the help always fits the version. Documents and pictures are fetched when somebody reads them and aren't in the PWA's cache. They are in English only, and the page says so in other languages.
 
 - **Where help is linked:** `web/src/help/topics.ts` names a document and heading for every page, tab, editor, editor tab and window. The **?** opens it in a drawer beside the work, so nothing typed is lost; with Ctrl or in a new tab it is the page `/help/…`.
+- **Contents:** beside the document from 75em; on smaller screens the **Contents** button opens the same list over the page. Both are made from `docs/guide/index.md`.
 - **(i):** a field gets one when `info.<field>` exists in the catalogues (four languages); policy settings take theirs from `shared/policy/settings.yaml`. It ends with a link to the page's help.
 - **Reference pages** (settings, permissions, what works where, notification services, built-in games) are made from `shared/` by `npm run docs` in `web/`.
 - **Pictures** are taken from the real app with made-up data by `npm run screenshots`.
