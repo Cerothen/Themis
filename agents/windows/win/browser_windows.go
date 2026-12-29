@@ -7,9 +7,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Browsers whose address bar can be read, and how people call them.
-var browsers = map[string]string{"chrome.exe": "Chrome", "msedge.exe": "Edge", "firefox.exe": "Firefox", "brave.exe": "Brave", "opera.exe": "Opera", "vivaldi.exe": "Vivaldi", "chromium.exe": "Chromium"}
-
 // addressBar reads the address in the browser window in front, through UI Automation, the way a
 // screen reader does. All calls come from one thread.
 type addressBar struct {
