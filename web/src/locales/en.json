@@ -165,7 +165,10 @@
     "wrong_password": "Wrong password.",
     "start_again": "That took too long. Sign in again.",
     "in_control": "Somebody else is controlling this device.",
-    "not_in_control": "You are not in control of this device."
+    "not_in_control": "You are not in control of this device.",
+    "example_device": "This is the example device. It takes no commands.",
+    "not_empty": "There is a child or a device already, so the examples were not made.",
+    "no_apps": "The project’s releases could not be read. Check that the server can reach the internet."
   },
   "f": {
     "accessibility": "Accessibility",
@@ -611,14 +614,6 @@
     },
     "onlyDevice": "Only in device policies. A child policy doesn't have this option.",
     "onlyChild": "Only in child policies. A device policy doesn't have this option."
-  },
-  "start": {
-    "intro": "Three steps to set up Themis.",
-    "open": "Open",
-    "step1": "1. Add your first child",
-    "step2": "2. Enrol a device with the Android app",
-    "step3": "3. Check the default policies or start from a template",
-    "title": "Getting started"
   },
   "tabs": {
     "activity": "Activity",
@@ -1934,7 +1929,9 @@
     "missing": "Missing",
     "missingHint": "Nothing heard from the device for more than a day.",
     "new": "New",
-    "newHint": "The device has not been in touch yet."
+    "newHint": "The device has not been in touch yet.",
+    "example": "Example",
+    "exampleHint": "Made up by the setup. It takes no commands."
   },
   "quick": {
     "title": "Quick actions",
@@ -2065,5 +2062,88 @@
       "charging": "Charging",
       "no_internet": "No internet connection"
     }
+  },
+  "setup": {
+    "title": "Set up",
+    "step": "Step {{n}} of {{all}}",
+    "goOn": "Continue",
+    "hide": "I’m done with this",
+    "next": "Next",
+    "skip": "Skip",
+    "later": "Do this later",
+    "left": {
+      "child": "Add your first child",
+      "apps": "Get the apps for your devices",
+      "device": "Connect a device",
+      "done": "Done",
+      "open": "Still to do"
+    },
+    "start": {
+      "intro": "Welcome. How do you want to begin?",
+      "examples": "Start with examples",
+      "examplesText": "Ready-made rules to change as you like:",
+      "has": {
+        "policies": "Policies for little kids, middle kids and teens, each with a few free games from Google Play",
+        "car": "A policy that lifts the time limit in the car",
+        "child": "An example child and device to look around with",
+        "chores": "Three chores that earn time"
+      },
+      "blank": "Start blank",
+      "blankText": "Nothing is made for you. You only get the apps for your devices, because no device can be added without them.",
+      "later": "You can close this window at any time and go on from the dashboard."
+    },
+    "child": {
+      "title": "Your child",
+      "intro": "Add one child now. You can add the others after this.",
+      "have": "Already added: {{names}}",
+      "gradeHint": "Decides how hard the learning games are. Older than grade 8: choose 8.",
+      "rules": "Rules",
+      "rulesHint": "Suggested by the grade. Choose another if it fits better.",
+      "add": "Add child"
+    },
+    "time": {
+      "title": "Screen time",
+      "intro": "When devices can be used, and for how long on each day. A change is for every child with that policy.",
+      "unit": "min",
+      "car": "No limit in the car (optional)",
+      "carText": "If your car has Wi-Fi, time is unlimited for your children while their device can see it.",
+      "carName": "Name of the car’s Wi-Fi",
+      "carNone": "Leave empty for no change",
+      "another": "Add another child"
+    },
+    "apps": {
+      "title": "Apps for your devices",
+      "intro": "Your devices install the app from this server and from nowhere else. The server gets the apps of the newest release and signs them with its own key.",
+      "get": "Get the apps",
+      "wait": "This takes a minute or two. You can go on meanwhile.",
+      "here": "The apps are ready",
+      "failed": "The apps could not be fetched",
+      "none": "The newest release has no apps this server could use.",
+      "byHand": "Or download them from the release yourself and upload them here:",
+      "openAgents": "Settings › Agents",
+      "needed": "No device can be added until the server has the apps."
+    },
+    "device": {
+      "title": "Your first device",
+      "intro": "Choose the system and follow the steps. The device appears here by itself when it is connected.",
+      "more": "Add another one, or go on.",
+      "connected": "{{name}} is connected",
+      "usedBy": "Used by {{names}}",
+      "games": "Put the games of the child’s policy on it",
+      "gamesHint": "They come from Google Play. Which apps those are is under Policy groups, Software."
+    },
+    "done": {
+      "title": "Good to know",
+      "notify": "Get told about requests: click your initial at the top right, then Personal settings, Notifications.",
+      "check": "See what applies to a child at any moment, and why: Reports, Policy.",
+      "policies": "Change everything else under Policies and Policy groups. The question mark beside a title explains the page.",
+      "backup": "Turn on backups under Settings, Server.",
+      "remove": "Remove the example child and device",
+      "finish": "Finish"
+    },
+    "exampleDevice": "The setup made this device up so that you can look around. Nothing answers behind it, so it takes no commands and reports nothing.",
+    "remove": "Remove the examples",
+    "removeBody": "The example child and device are deleted. The policies, groups and chores stay.",
+    "removed": "The examples are gone"
   }
 }

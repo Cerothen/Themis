@@ -152,7 +152,7 @@ func (d *Deps) tellControl(device, user string) {
 	if d.Rooms.Watched(device) {
 		kind, payload = "start_live_share", d.livePayload(device, liveStart{Pause: &off})
 	}
-	cmd, err := d.Devices.Enqueue(ctx, use, kind, payload, user)
+	cmd, err := d.enqueue(ctx, use, kind, payload, user)
 	if err != nil {
 		slog.Warn("could not end control", "device", device, "err", err)
 		return

@@ -272,6 +272,9 @@
   "/settings/sign-in": [
     "admin"
   ],
+  "/setup": [
+    "admin"
+  ],
   "/signing-key": [
     "devices.view"
   ],

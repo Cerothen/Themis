@@ -215,7 +215,9 @@ export function useDeviceTabs(p: FormProps): FormTab[] {
       ? <Text size="sm" c="dimmed">{t('errors.no_log')}</Text>
       : <ConnectFirst key={who} hint={t('dev.logs.connectHint')}>{() => <DeviceLogsPanel id={id} name={String(p.d.name ?? '')} />}</ConnectFirst>)],
   ];
-  return panels.filter(([, ok]) => ok).map(([k, , body]) => ({
+  // Nothing answers for the example device; what is set up by hand can be tried on it.
+  const shown = status.data?.example ? ['status', 'rules', 'apps'] : null;
+  return panels.filter(([k, ok]) => ok && (!shown || shown.includes(k))).map(([k, , body]) => ({
     id: k, label: t(`dev.tab.${k}`), fields: fields[k], wide: wide.includes(k),
     content: () => <>{own.includes(k) && active && !active.main && <ActiveUser id={id} active={active} />}{body()}</>,
   }));

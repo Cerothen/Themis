@@ -26,7 +26,7 @@ For Android tablets and phones and Windows computers. Nobody else sees your fami
 ## Get started
 
 1. [Install the server](docs/guide/install.md): Debian package, Docker, or a zip for other systems.
-2. [Getting started](docs/guide/getting-started.md): the first child and the first rules.
+2. [Open it in a browser](docs/guide/getting-started.md): a setup goes through the first child, the rules, the apps and the first device, with example policies for little kids, middle kids and teens, or blank.
 3. [Add a device](docs/guide/add-a-device.md). No factory reset needed.
 
 Just looking? `themis demo --data-dir demo` makes up a family and `themis serve --data-dir demo` shows it (user `demo`, password `demo-demo-demo`).

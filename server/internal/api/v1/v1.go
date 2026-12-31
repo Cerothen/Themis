@@ -127,6 +127,7 @@ func Register(api huma.API, d *Deps) {
 	registerAvatars(api, d)
 	registerMedia(api, d)
 	registerCustomGames(api, d)
+	registerSetup(api, d)
 }
 
 // Audit writes an activity log row for the signed-in user.

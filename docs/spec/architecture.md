@@ -32,7 +32,7 @@ themis/
   docs/spec/            this spec
   shared/               read by more than one component
     capabilities/       capability matrix (YAML + JSON Schema)
-    policy/             every policy setting, and starter templates
+    policy/             every policy setting, starter templates, and what the setup makes as examples
     permissions.yaml    every permission
     hardware/ notify/ games/   hardware features, notification services and events, built-in games
     symbols.json        sign-in symbols

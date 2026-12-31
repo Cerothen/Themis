@@ -443,7 +443,8 @@ type Device struct {
 	Location     *Location      `json:"location,omitempty" doc:"Latest location the tablet reported"`
 	Online       bool           `json:"online" doc:"Has an open live connection right now"`
 	Connection   string         `json:"connection" enum:"online,asleep,offline" doc:"online: live connection; asleep: no connection, but its next check-in is not long overdue (normal when the screen is off); offline: longer"`
-	State        string         `json:"state" enum:"awake,waking,asleep,no_answer,quiet,missing,new" doc:"What to tell a person: awake: live connection; waking: a wake-up was sent and may still be answered; asleep: next check-in not long overdue; no_answer: asleep, and did not answer the last wake-up; quiet: overdue; missing: overdue and not heard from for a day; new: never heard from"`
+	State        string         `json:"state" enum:"awake,waking,asleep,no_answer,quiet,missing,new,example" doc:"What to tell a person: awake: live connection; waking: a wake-up was sent and may still be answered; asleep: next check-in not long overdue; no_answer: asleep, and did not answer the last wake-up; quiet: overdue; missing: overdue and not heard from for a day; new: never heard from; example: made up by the setup, takes no commands"`
+	Example      bool           `json:"example,omitempty" doc:"Made up by the setup to look around with. It takes no commands"`
 	Wake         string         `json:"wake,omitempty" enum:"fcm,unifiedpush" doc:"How the server can wake it between check-ins, if at all"`
 	Wakeups      *Wakeups       `json:"wakeups,omitempty" doc:"Whether it answers when it is woken"`
 	Capabilities []Capability   `json:"capabilities,omitempty"`
@@ -454,7 +455,7 @@ type Device struct {
 const deviceCols = `id, name, os, coalesce(parent_id, ''), model, manufacturer, os_version, sdk, agent_version, debug_build, keeps_log, signed_by, web_engine, control_tier, timezone, battery, phone_number, last_seen_at, next_checkin_at, enrolled_at, last_rules_at, rules_revision, last_upload_at, silent_since,
 	device_location.lat, device_location.lon, device_location.accuracy_m, device_location.provider, device_location.located_at, coalesce(device_wake.kind, ''),
 	device_wake.sent_at, device_wake.answered, coalesce(device_wake.missed, 0), coalesce(device_wake.last_error, ''), coalesce(device_wake.app, ''), coalesce(device_wake.app_limited, 0),
-	package_name, root, other_agents_json, update_problem_json, released_at`
+	package_name, root, other_agents_json, update_problem_json, released_at, example`
 
 // deviceFrom joins each device to its latest location.
 const deviceFrom = ` FROM device LEFT JOIN device_location ON device_location.device_id = device.id LEFT JOIN device_wake ON device_wake.device_id = device.id`
@@ -472,7 +473,7 @@ func scanDevice(r interface{ Scan(...any) error }) (Device, error) {
 	err := r.Scan(&d.ID, &d.Name, &d.OS, &d.ParentID, &d.Model, &d.Manufacturer, &d.OSVersion, &d.SDK, &d.AgentVersion, &d.DebugBuild, &d.KeepsLog, &d.SignedBy, &d.WebEngine, &d.ControlTier, &d.Timezone, &bat, &d.PhoneNumber, &seen, &d.NextCheckin, &d.EnrolledAt,
 		&rulesAt, &rev, &uploadAt, &silent, &lat, &lon, &acc, &provider, &locAt, &d.Wake,
 		&w.SentAt, &w.Answered, &w.Missed, &w.Error, &w.App, &w.Limited,
-		&d.PackageName, &d.Root, &others, &problem, &d.ReleasedAt)
+		&d.PackageName, &d.Root, &others, &problem, &d.ReleasedAt, &d.Example)
 	if err != nil {
 		return d, err
 	}
@@ -604,6 +605,8 @@ func (d *Device) SetState(now time.Time) {
 	// A check-in after the wake-up settles it, whatever brought it about.
 	open := w != nil && w.SentAt != nil && d.LastSeenAt != nil && *d.LastSeenAt < *w.SentAt
 	switch {
+	case d.Example:
+		d.State = "example"
 	case d.Connection == "online":
 		d.State = "awake"
 	case d.LastSeenAt == nil:

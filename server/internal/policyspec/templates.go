@@ -38,7 +38,7 @@ type Document struct {
 	GameGroups     []Item `yaml:"gameGroups,omitempty"`
 }
 
-// Templates returns the starter templates sorted by id.
+// Templates returns the starter templates sorted by id, those that always apply first.
 func Templates() ([]Document, error) {
 	names, err := fs.Glob(files, "data/templates/*.yaml")
 	if err != nil {
@@ -54,5 +54,6 @@ func Templates() ([]Document, error) {
 		t.ID = path.Base(n)[:len(path.Base(n))-len(".yaml")]
 		out = append(out, t)
 	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Triggers == nil && out[j].Triggers != nil })
 	return out, nil
 }

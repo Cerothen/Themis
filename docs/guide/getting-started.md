@@ -14,17 +14,42 @@ Open the server's address in a browser. The first visit asks for a username, a d
 
 The web app can be installed like an app: use **Install** or **Add to Home Screen** in the browser's menu.
 
-## The first evening
+## The setup
 
-1. **Add a child.** Open **Children** and press **New child**. A name is enough. Set the **grade** if the child may earn time with learning games ([Children](children.md)).
-2. **Get the app ready.** Upload the Android or Windows app of the release under **Settings › Agents** ([Agents](agents.md)). This is needed once per release.
-3. **Add a device.** Open **Devices**, choose the system and press **Add device** ([Add a device](add-a-device.md)). Then open the device's **Rules** tab and choose who uses it.
-4. **Start from a template.** Under **Policies**, press **Import or use a template** and take *Young child*, *Preteen* or *Teen*. Open it, look through the tabs and change what doesn't fit ([Policies](policies.md#export-import-and-templates)).
-5. **Link the policy** to the child: open the child, tab **Rules**, and add the policy.
-6. **Get told.** Under your name, **Personal settings › Notifications**, press **Notify this browser** ([Notifications](notifications.md)).
-7. **Check it.** **Reports › Policy** shows what applies to the child on the device at any moment, and why.
+The first time an administrator signs in to a new server, a window helps with the first steps.
 
-The dashboard shows these steps until they are done.
+![The first question of the setup](images/setup.webp)
+
+It begins with a choice:
+
+- **Start with examples** makes ready-made rules and something to look at:
+  - the policies **Little kids**, **Middle kids** and **Teens**, each with hours, minutes for each day and a few free games from Google Play, and **In the car** ([what is in them](policies.md#export-import-and-templates))
+  - an example child and an example device. They are made up: the device shows **Example** and takes no commands
+  - three chores that earn time
+- **Start blank** makes nothing. You still get the apps for your devices, since no device can be added without them.
+
+Then it goes step by step:
+
+1. **Your child.** A name, the school grade and one of the policies; the grade suggests one. A child with **Teens** gets the example chores, because teens earn time with chores only.
+2. **Screen time.** The minutes for each day. If your car has Wi-Fi, enter its name, and time is unlimited while a child's device can see it.
+3. **Apps for your devices.** One button gets the Android and Windows app of the newest release and signs them with your server's key ([Agents](agents.md)). The server needs internet for this; without it, upload them by hand.
+4. **Your first device.** The same ways as under **Devices** ([Add a device](add-a-device.md)). When the device is connected it appears by itself. Choose who uses it, and whether it gets the games of that child's policy. Android then opens Google Play for each game; unlock the screen, and tap **Install** if the device asks.
+5. **Good to know.** What to look at next. It can remove the example child and device; policies, groups and chores stay.
+
+The first two steps are only there with examples. You can close the window at any time: the dashboard shows what is left, with **Continue**. **I'm done with this** takes that card away for good.
+
+To remove the examples later, open the example device and press **Remove the examples**.
+
+### By hand
+
+Everything the setup does can be done on the pages too:
+
+1. **Add a child.** Open **Children** and press **New child**. Set the **grade** if the child may earn time with learning games ([Children](children.md)).
+2. **Get the apps** under **Settings › Updates**, or upload them under **Settings › Agents**.
+3. **Add a device** under **Devices**, then choose in its **Rules** tab who uses it.
+4. **Take a template.** Under **Policies**, press **Import or use a template**. Link the policy in the child's **Rules** tab.
+5. **Get told.** Under your name, **Personal settings › Notifications**, press **Notify this browser** ([Notifications](notifications.md)).
+6. **Check it.** **Reports › Policy** shows what applies to the child on the device at any moment, and why.
 
 ## Finding your way
 

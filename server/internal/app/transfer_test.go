@@ -94,16 +94,21 @@ func TestPolicyExportAndImport(t *testing.T) {
 
 	var ts []struct{ ID string }
 	other.do("GET", "/api/v1/templates", nil, 200, &ts)
+	items := map[string]int{"in-the-car": 1, "little-kids": 2, "middle-kids": 2, "teens": 3}
 	for _, x := range ts {
 		var r result
 		other.do("POST", "/api/v1/policies/import", obj{"template": x.ID}, 201, &r)
+		// Reused blocks would give a policy another one's games or hours.
+		if len(r.Reused) != 0 || len(r.MissingGames) != 0 {
+			t.Errorf("template %s: %+v", x.ID, r)
+		}
 		var p struct{ Items []obj }
 		other.do("GET", "/api/v1/policies/"+r.ID, nil, 200, &p)
-		if len(p.Items) != 1 {
-			t.Errorf("template %s: %d schedules linked, want 1", x.ID, len(p.Items))
+		if len(p.Items) != items[x.ID] {
+			t.Errorf("template %s: %d items, want %d", x.ID, len(p.Items), items[x.ID])
 		}
 	}
-	if len(ts) != 3 {
+	if len(ts) != len(items) {
 		t.Fatalf("templates: %+v", ts)
 	}
 }

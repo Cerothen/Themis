@@ -1,0 +1,33 @@
+# Starter template: middle kids (grades 3 to 6).
+name: Middle kids
+kind: child
+color: "#1971c2"
+note: Grades 3 to 6. Time after school and more on weekends. More can be earned with every learning game.
+settings:
+  time.outside_windows: no_access
+  time.allow_requests: true
+  software.install_requests: true
+  home.launcher: managed
+  games.arcade: true
+  web.safe_search: true
+  web.youtube: moderate
+items:
+  - { kind: schedule, name: Middle kids' week }
+  - { kind: software, name: Games for middle kids, os: android, action: schedule }
+softwareGroups:
+  - name: Games for middle kids
+    os: android
+    note: ScratchJr, SuperTuxKart and Lichess, all free on Google Play.
+    packages:
+      - { packageName: org.scratchjr.android }
+      - { packageName: org.supertuxkart.stk }
+      - { packageName: org.lichess.mobileV2 }
+schedules:
+  - name: Middle kids' week
+    windows:
+      - { daysMask: 15, start: "15:30", end: "19:30", mode: time_limited, limitMinutes: 60, earningAllowed: true, earning: Every learning game, allowBank: true }
+      - { daysMask: 16, start: "15:30", end: "20:30", mode: time_limited, limitMinutes: 90, earningAllowed: true, earning: Every learning game, allowBank: true }
+      - { daysMask: 32, start: "09:00", end: "20:30", mode: time_limited, limitMinutes: 120, earningAllowed: true, earning: Every learning game, allowBank: true }
+      - { daysMask: 64, start: "09:00", end: "19:30", mode: time_limited, limitMinutes: 120, earningAllowed: true, earning: Every learning game, allowBank: true }
+earnings:
+  - { name: Every learning game, secondsPerCorrect: 60, maxMinutesPerWindow: 30 }

@@ -1,0 +1,24 @@
+# What a new server gets beside the starter templates when its administrator
+# chooses to start with examples. The child follows `policies`, the first on top.
+child:
+  name: Example child
+  grade: "2"
+  avatarSymbol: ""
+  color: "#2f9e44"
+  policies: [in-the-car, little-kids]
+  freeTime: [matching, spot_difference, make_way, animal_sort, tangram]
+device:
+  name: Example tablet
+  os: android
+  manufacturer: Example
+  model: Tablet
+  osVersion: "15"
+  sdk: 35
+  tier: device_owner
+  softwareGroups: [Games for little kids]
+# Chores are not part of a policy. They are given to the example child, and the
+# setup gives them to a child who gets the Teens policy.
+chores:
+  - { name: Do the dishes, rewardSeconds: 900, days: 127, kind: repeat }
+  - { name: Tidy your room, rewardSeconds: 900, days: 32, kind: repeat }
+  - { name: Take out the garbage, rewardSeconds: 600, days: 8, kind: repeat }

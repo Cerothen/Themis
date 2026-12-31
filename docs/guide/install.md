@@ -53,7 +53,7 @@ All settings, flags and environment variables are in [Configuration file](config
 
 ## First login
 
-Open the server's address in a browser. The first visit asks you to create the admin account. You can also sign in through your own identity provider (OIDC) or a forward-auth proxy; see [Sign-in](sign-in.md).
+Open the server's address in a browser. The first visit asks you to create the admin account, and then [the setup](getting-started.md#the-setup) helps with the first child, the apps and the first device. You can also sign in through your own identity provider (OIDC) or a forward-auth proxy; see [Sign-in](sign-in.md).
 
 The web app installs as an app (PWA) on phones and computers. Allow notifications in your personal settings to get requests and alerts on your phone.
 

@@ -153,7 +153,7 @@ func (d *Deps) tellAccounts(ctx context.Context, device string, c CommandRequest
 		}
 	}
 	for _, id := range ids {
-		cmd, err := d.Devices.Enqueue(ctx, id, c.Kind, c.Payload, by)
+		cmd, err := d.enqueue(ctx, id, c.Kind, c.Payload, by)
 		if err != nil {
 			return err
 		}
@@ -457,9 +457,13 @@ func registerDevices(api huma.API, d *Deps) {
 					return nil, err
 				}
 			}
-			cmd, err := d.Devices.Enqueue(ctx, to, in.Body.Kind, in.Body.Payload, p.UserID)
+			cmd, err := d.enqueue(ctx, to, in.Body.Kind, in.Body.Payload, p.UserID)
 			if errors.Is(err, devices.ErrNotFound) {
 				return nil, huma.Error404NotFound("not found")
+			}
+			var known huma.StatusError
+			if errors.As(err, &known) {
+				return nil, err
 			}
 			if err != nil {
 				return nil, huma.Error422UnprocessableEntity(err.Error())

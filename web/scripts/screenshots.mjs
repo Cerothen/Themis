@@ -127,6 +127,12 @@ try {
   await page.evaluate(seed, execFileSync('tar', ['-c', '-C', join(root, 'docs/examples/custom-game/hop'), '.']).toString('base64'));
 
   await plain('dashboard', '/dashboard');
+  if (wanted('setup')) {
+    const state = async (s) => { await page.goto('/dashboard'); await page.evaluate((state) => fetch('/api/v1/setup', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state }) }), s); };
+    await state('new');
+    await shot('setup', then(at('/dashboard'), () => button('Start with examples').waitFor()));
+    await state('done');
+  }
   await plain('children', '/children');
   await shot('child-time', then(open('/children', 'Alex'), () => tab('Time')));
   await plain('requests', '/children/requests');
@@ -148,12 +154,12 @@ try {
   await shot('software-group', then(open('/groups', 'Video apps'), () => tab('Apps')));
   await shot('hardware-group', open('/groups/hardware', 'Nothing risky'));
   await shot('domain-group', then(open('/groups/domains', 'Ads and trackers'), () => tab('Self-updating')));
-  await shot('schedule', open('/groups/schedules', 'Young child day'));
+  await shot('schedule', open('/groups/schedules', "Little kids' week"));
   await shot('holiday', open('/groups/holidays', 'Winter break'));
   await shot('place', then(open('/groups/places', 'School'), () => page.waitForTimeout(500)));
   await plain('games', '/learning');
   await shot('try-game', then(at('/learning'), () => page.locator('tr', { hasText: 'Scale Balancer' }).first().getByRole('button', { name: 'Try' }).click(), () => page.waitForTimeout(2500)));
-  await shot('earning', then(open('/learning/earning', 'Starter earning'), () => tab('Rewards')));
+  await shot('earning', then(open('/learning/earning', 'Easier games'), () => tab('Rewards')));
   if (wanted('earning-mix') || wanted('earning-preview')) {
     await page.goto('/learning');
     await page.evaluate(async () => {
@@ -162,7 +168,7 @@ try {
       const group = async (name, color, names) => (await call('/game-groups', { name, color, games: names.map((n) => ({ gameId: games.find((g) => g.name === n).id })) })).id;
       const reading = await group('Reading', '#2f9e44', ['Word Forge', 'Spelling']);
       const hard = await group('Hard games', '#e8590c', ['Spelling', 'Scale Balancer', 'Tangram']);
-      const { id, usedBy, ...starter } = (await call('/earnings')).find((e) => e.name === 'Starter earning');
+      const { id, usedBy, ...starter } = (await call('/earnings')).find((e) => e.name === 'Easier games');
       await call('/earnings', { name: 'Weekend earning', ...Object.fromEntries(Object.entries(starter).filter(([k]) => !/^(name|created|updated|\$)/.test(k))),
         items: [{ gameGroupId: reading, timeMultiplierPct: 200 }, { gameGroupId: hard, gradeOffset: 1, timeMultiplierPct: 300 }, { gameId: games.find((g) => g.name === 'Tangram').id, weight: 3 }] });
     });
@@ -249,7 +255,7 @@ async function seed(game) {
   const target = { config: {}, enabled: true, quietStart: '22:00', quietEnd: '07:00', minUrgency: 'low', global: true, events: ['time.requested', 'chore.ticked', 'call.emergency'] };
   await api('POST', '/notify/targets', { ...target, name: 'Parents on Telegram', service: 'telegram', config: { token: '1:made-up', chat_ids: '1' } });
   const children = await list('/children'), alex = children.find((c) => c.name === 'Alex').id;
-  const { policy } = await api('POST', '/policies/import', { template: 'young-child' }).then((r) => ({ policy: r }));
+  const { policy } = await api('POST', '/policies/import', { template: 'little-kids' }).then((r) => ({ policy: r }));
   void policy;
   const video = await make('/software-groups', { name: 'Video apps', os: 'android', color: '#e8590c', packages: [{ packageName: 'org.example.video' }, { packageName: 'org.example.music' }] });
   const learn = await make('/software-groups', { name: 'School apps', os: 'android', color: '#2f9e44', packages: ['org.example.reader', 'org.example.numbers', 'org.example.stars'].map((packageName) => ({ packageName })) });

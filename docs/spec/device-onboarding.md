@@ -1,5 +1,7 @@
 # Device onboarding
 
+The first setup of a new server ([web-ui.md](web-ui.md#first-setup)) shows the same ways to add a device as Devices › Add device, after getting the apps.
+
 ## Two starting points
 
 - **Generic APK** (from the server's public `/app` page; the ones in GitHub releases are unsigned and only for uploading): first launch scans the enrolment QR code or takes the ticket typed in, then asks which control type to set up and guides it.

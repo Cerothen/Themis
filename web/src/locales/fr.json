@@ -165,7 +165,10 @@
     "wrong_password": "Mot de passe incorrect.",
     "start_again": "Cela a pris trop de temps. Connectez-vous à nouveau.",
     "in_control": "Quelqu’un d’autre contrôle cet appareil.",
-    "not_in_control": "Vous n’avez pas le contrôle de cet appareil."
+    "not_in_control": "Vous n’avez pas le contrôle de cet appareil.",
+    "example_device": "C’est l’appareil d’exemple. Il n’accepte aucune commande.",
+    "not_empty": "Il y a déjà un enfant ou un appareil, les exemples n’ont donc pas été créés.",
+    "no_apps": "Impossible de lire les versions du projet. Vérifiez que le serveur a accès à Internet."
   },
   "f": {
     "accessibility": "Accessibilité",
@@ -611,14 +614,6 @@
     },
     "onlyDevice": "Seulement dans les politiques d'appareil. Une politique d'enfant n'a pas cette option.",
     "onlyChild": "Seulement dans les politiques d'enfant. Une politique d'appareil n'a pas cette option."
-  },
-  "start": {
-    "intro": "Trois étapes pour configurer Themis.",
-    "open": "Ouvrir",
-    "step1": "1. Ajoutez votre premier enfant",
-    "step2": "2. Inscrivez un appareil avec l'application Android",
-    "step3": "3. Vérifiez les politiques par défaut ou partez d'un modèle",
-    "title": "Pour commencer"
   },
   "tabs": {
     "activity": "Activité",
@@ -1934,7 +1929,9 @@
     "missing": "Disparu",
     "missingHint": "Aucune nouvelle de l’appareil depuis plus d’un jour.",
     "new": "Nouveau",
-    "newHint": "L’appareil ne s’est pas encore manifesté."
+    "newHint": "L’appareil ne s’est pas encore manifesté.",
+    "example": "Exemple",
+    "exampleHint": "Inventé par la configuration. Il n’accepte aucune commande."
   },
   "quick": {
     "title": "Actions rapides",
@@ -2065,5 +2062,88 @@
       "charging": "En charge",
       "no_internet": "Pas de connexion internet"
     }
+  },
+  "setup": {
+    "title": "Configuration",
+    "step": "Étape {{n}} sur {{all}}",
+    "goOn": "Continuer",
+    "hide": "Ne plus afficher",
+    "next": "Suivant",
+    "skip": "Passer",
+    "later": "Plus tard",
+    "left": {
+      "child": "Ajoutez votre premier enfant",
+      "apps": "Récupérez les applications pour vos appareils",
+      "device": "Connectez un appareil",
+      "done": "Fait",
+      "open": "À faire"
+    },
+    "start": {
+      "intro": "Bienvenue. Comment voulez-vous commencer ?",
+      "examples": "Commencer avec des exemples",
+      "examplesText": "Des règles prêtes à l’emploi, à modifier à votre goût :",
+      "has": {
+        "policies": "Des politiques pour petits, moyens et ados, chacune avec quelques jeux gratuits de Google Play",
+        "car": "Une politique qui lève la limite de temps en voiture",
+        "child": "Un enfant et un appareil d’exemple pour découvrir l’application",
+        "chores": "Trois tâches qui rapportent du temps"
+      },
+      "blank": "Commencer à vide",
+      "blankText": "Rien n’est créé. Vous récupérez seulement les applications pour vos appareils, car aucun appareil ne peut être ajouté sans elles.",
+      "later": "Vous pouvez fermer cette fenêtre à tout moment et reprendre depuis le tableau de bord."
+    },
+    "child": {
+      "title": "Votre enfant",
+      "intro": "Ajoutez un enfant maintenant. Les autres peuvent suivre.",
+      "have": "Déjà ajoutés : {{names}}",
+      "gradeHint": "Détermine la difficulté des jeux éducatifs. Au-delà du niveau 8 : choisissez 8.",
+      "rules": "Règles",
+      "rulesHint": "Proposées selon le niveau. Choisissez-en une autre si elle convient mieux.",
+      "add": "Ajouter l’enfant"
+    },
+    "time": {
+      "title": "Temps d’écran",
+      "intro": "Quand les appareils peuvent être utilisés, et combien de temps chaque jour. Un changement vaut pour chaque enfant ayant cette politique.",
+      "unit": "min",
+      "car": "Sans limite en voiture (facultatif)",
+      "carText": "Si votre voiture a le Wi-Fi, le temps de vos enfants est illimité tant que leur appareil le voit.",
+      "carName": "Nom du Wi-Fi de la voiture",
+      "carNone": "Laisser vide pour ne rien changer",
+      "another": "Ajouter un autre enfant"
+    },
+    "apps": {
+      "title": "Applications pour vos appareils",
+      "intro": "Vos appareils installent l’application depuis ce serveur et de nulle part ailleurs. Le serveur récupère les applications de la dernière version et les signe avec sa propre clé.",
+      "get": "Récupérer les applications",
+      "wait": "Cela prend une à deux minutes. Vous pouvez continuer entre-temps.",
+      "here": "Les applications sont prêtes",
+      "failed": "Impossible de récupérer les applications",
+      "none": "La dernière version ne contient aucune application utilisable par ce serveur.",
+      "byHand": "Ou téléchargez-les vous-même depuis la version et envoyez-les ici :",
+      "openAgents": "Réglages › Applications",
+      "needed": "Aucun appareil ne peut être ajouté tant que le serveur n’a pas les applications."
+    },
+    "device": {
+      "title": "Votre premier appareil",
+      "intro": "Choisissez le système et suivez les étapes. L’appareil apparaît ici de lui-même une fois connecté.",
+      "more": "Ajoutez-en un autre ou continuez.",
+      "connected": "{{name}} est connecté",
+      "usedBy": "Utilisé par {{names}}",
+      "games": "Y installer les jeux de la politique de l’enfant",
+      "gamesHint": "Ils viennent de Google Play. La liste est dans Groupes de règles, Applications."
+    },
+    "done": {
+      "title": "Bon à savoir",
+      "notify": "Soyez prévenu des demandes : cliquez sur votre initiale en haut à droite, puis Réglages personnels, Notifications.",
+      "check": "Voyez ce qui s’applique à un enfant à tout moment, et pourquoi : Rapports, Politique.",
+      "policies": "Changez tout le reste dans Politiques et Groupes de règles. Le point d’interrogation à côté d’un titre explique la page.",
+      "backup": "Activez les sauvegardes dans Réglages, Serveur.",
+      "remove": "Supprimer l’enfant et l’appareil d’exemple",
+      "finish": "Terminer"
+    },
+    "exampleDevice": "La configuration a inventé cet appareil pour vous laisser découvrir l’application. Rien ne répond derrière : il n’accepte aucune commande et ne signale rien.",
+    "remove": "Supprimer les exemples",
+    "removeBody": "L’enfant et l’appareil d’exemple sont supprimés. Les politiques, groupes et tâches restent.",
+    "removed": "Les exemples sont supprimés"
   }
 }

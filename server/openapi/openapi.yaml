@@ -2106,6 +2106,7 @@ components:
             - quiet
             - missing
             - new
+            - example
           type: string
       required:
         - id
@@ -2169,6 +2170,9 @@ components:
         enrolledAt:
           format: date-time
           type: string
+        example:
+          description: Made up by the setup to look around with. It takes no commands
+          type: boolean
         id:
           type: string
         inUse:
@@ -2249,7 +2253,7 @@ components:
           format: date-time
           type: string
         state:
-          description: "What to tell a person: awake: live connection; waking: a wake-up was sent and may still be answered; asleep: next check-in not long overdue; no_answer: asleep, and did not answer the last wake-up; quiet: overdue; missing: overdue and not heard from for a day; new: never heard from"
+          description: "What to tell a person: awake: live connection; waking: a wake-up was sent and may still be answered; asleep: next check-in not long overdue; no_answer: asleep, and did not answer the last wake-up; quiet: overdue; missing: overdue and not heard from for a day; new: never heard from; example: made up by the setup, takes no commands"
           enum:
             - awake
             - waking
@@ -2258,6 +2262,7 @@ components:
             - quiet
             - missing
             - new
+            - example
           type: string
         timezone:
           type: string
@@ -7554,6 +7559,52 @@ components:
           type: string
       required:
         - password
+      type: object
+    Setup:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/Setup.json
+          format: uri
+          readOnly: true
+          type: string
+        examples:
+          $ref: "#/components/schemas/SetupExample"
+          description: What the setup made for a start with examples and is still there
+          readOnly: true
+        state:
+          description: "new: nobody has begun, the web app opens it by itself; started: begun or put off; done: finished, or a server from before the setup existed"
+          enum:
+            - new
+            - started
+            - done
+          type: string
+      required:
+        - state
+      type: object
+    SetupExample:
+      additionalProperties: false
+      properties:
+        childId:
+          type: string
+        choreIds:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        deviceId:
+          type: string
+        policies:
+          additionalProperties:
+            type: string
+          description: Policy ids by the id of their starter template
+          type: object
+      required:
+        - policies
+        - choreIds
       type: object
     SharedChild:
       additionalProperties: false
@@ -17877,6 +17928,86 @@ paths:
       summary: Check that the identity provider answers (administrators)
       tags:
         - Settings
+  /api/v1/setup:
+    get:
+      operationId: get-setup
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Setup"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: How far the first setup is (administrators only)
+      tags:
+        - Setup
+    put:
+      operationId: set-setup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Setup"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Setup"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Put off, finish or reopen the first setup (administrators only)
+      tags:
+        - Setup
+  /api/v1/setup/examples:
+    delete:
+      operationId: delete-examples
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Setup"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Remove the example child and the example device. Policies and chores stay (administrators only)
+      tags:
+        - Setup
+    post:
+      operationId: create-examples
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Setup"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/V2ErrorModel"
+          description: Error
+      summary: Make the starter policies, an example child, an example device and example chores. 409 not_empty when there is a child or a device already (administrators only)
+      tags:
+        - Setup
   /api/v1/signing-key:
     get:
       operationId: get-signing-key

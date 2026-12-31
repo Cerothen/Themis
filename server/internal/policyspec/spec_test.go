@@ -209,8 +209,8 @@ func TestTemplates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ts) != 3 {
-		t.Fatalf("want 3 starter templates, have %d", len(ts))
+	if len(ts) != 4 {
+		t.Fatalf("want 4 starter templates, have %d", len(ts))
 	}
 	sp, _ := Load()
 	byKey := map[string]Setting{}

@@ -423,6 +423,28 @@ func (m *importer) policy(ctx context.Context, doc policyspec.Document) error {
 	return nil
 }
 
+// importPolicy creates a document's policy, and what it links to, in the caller's transaction.
+// Call env.Created for each of made after the commit.
+func (d *Deps) importPolicy(ctx context.Context, tx *sql.Tx, p *auth.Principal, doc policyspec.Document) (*importer, error) {
+	// Through JSON once, so numbers and lists have the types the API works with.
+	var err error
+	plain := func(v any) {
+		if err == nil {
+			err = recode(v, v)
+		}
+	}
+	plain(&doc.Settings)
+	plain(&doc.Items)
+	for _, b := range blocks {
+		plain(b.list(&doc))
+	}
+	if err != nil {
+		return nil, unprocessable("this is not a policy file: %v", err)
+	}
+	m := &importer{env: d.env, tx: tx, p: p, ids: map[string]string{}, out: PolicyImported{Created: []ImportedItem{}, Reused: []ImportedItem{}, NeedPasswords: []string{}, MissingGames: []string{}}}
+	return m, m.policy(ctx, doc)
+}
+
 func registerPolicyTransfer(api huma.API, d *Deps) {
 	tags := []string{"Policies"}
 	huma.Register(api, huma.Operation{OperationID: "list-templates", Method: http.MethodGet, Path: Prefix + "/templates", Tags: tags, Summary: "Starter policy templates; import one with POST /policies/import"},
@@ -492,28 +514,13 @@ func registerPolicyTransfer(api huma.API, d *Deps) {
 			if in.Body.Name != "" {
 				doc.Name = in.Body.Name
 			}
-			// Through JSON once, so numbers and lists have the types the API works with.
-			var err error
-			plain := func(v any) {
-				if err == nil {
-					err = recode(v, v)
-				}
-			}
-			plain(&doc.Settings)
-			plain(&doc.Items)
-			for _, b := range blocks {
-				plain(b.list(&doc))
-			}
-			if err != nil {
-				return nil, unprocessable("this is not a policy file: %v", err)
-			}
 			tx, err := d.DB.BeginTx(ctx, nil)
 			if err != nil {
 				return nil, err
 			}
 			defer tx.Rollback()
-			m := &importer{env: d.env, tx: tx, p: p, ids: map[string]string{}, out: PolicyImported{Created: []ImportedItem{}, Reused: []ImportedItem{}, NeedPasswords: []string{}, MissingGames: []string{}}}
-			if err := m.policy(ctx, doc); err != nil {
+			m, err := d.importPolicy(ctx, tx, p, doc)
+			if err != nil {
 				return nil, crud.Err(err)
 			}
 			if err := tx.Commit(); err != nil {

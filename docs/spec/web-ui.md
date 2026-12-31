@@ -8,7 +8,7 @@ A React single-page app (Vite, TypeScript, Mantine), embedded in the server bina
 
 | Sidebar | Tabs |
 | --- | --- |
-| Dashboard | Quick actions for several children (extra time, changed rules, a message), getting started, counts, requests to answer, waiting to reconnect. Right now: each child's device, app, time left with one bar (`KtBar`: yellow used, red none left, green frame no limit), bank and time today as numbers, a quick gift, a message, the live screen of the device in use (a choice when there are several), and which devices can be reached. Bars also under the counts and for batteries. Time left comes from a device in use, else from `access`, `leftSeconds` and `usedSeconds` of the child, which the server works out from the schedule and the ledger. `usualSeconds` is the average of the used days among the last 7 |
+| Dashboard | Quick actions for several children (extra time, changed rules, a message), what is left of the first setup, counts, requests to answer, waiting to reconnect. Right now: each child's device, app, time left with one bar (`KtBar`: yellow used, red none left, green frame no limit), bank and time today as numbers, a quick gift, a message, the live screen of the device in use (a choice when there are several), and which devices can be reached. Bars also under the counts and for batteries. Time left comes from a device in use, else from `access`, `leftSeconds` and `usedSeconds` of the child, which the server works out from the schedule and the ledger. `usualSeconds` is the average of the used days among the last 7 |
 | Children | Children, Chores, Requests (time, apps, ticked chores) |
 | Devices | One tab per system. "Add device" on Android and Windows opens on that system's way: code, preconfigured app, USB, commands, or the Windows program |
 | Software | One tab per system: the library with every version, the latest in bold with a badge, a badge on the active one (asked after uploading a newer one). Selected rows go on many devices through a pop-up |
@@ -22,6 +22,10 @@ A React single-page app (Vite, TypeScript, Mantine), embedded in the server bina
 Personal settings (language, theme, time zone, sessions, tokens, password, notifications) are under the account menu. The app wears a theme while it is pointed at in the list. Ctrl+K searches pages, options, items and the help.
 
 **Options in the search.** `web/src/tree/options.ts` names the fields of each page tab, editor tab and the personal settings by the key of their label; policy settings and hardware features come from the registry. An option of a kind asks which item, unless only one has it. `lib/findOption.ts` then finds the field on the screen by its label (or `data-option`), scrolls to it, focuses it and marks it. A test fails when a field is neither named there nor in `NOT_LISTED`.
+
+## First setup
+
+`SetupCard` on the dashboard, for administrators, follows `GET /setup`. In the state `new` it opens the wizard (`SetupWizard.tsx`, loaded only then) by itself; closing it sets `started`, and the card shows what is left until `done`. The wizard asks first: with examples (`POST /setup/examples`) or blank. Steps with examples: child, time, apps, device, done; blank: apps, device, done. Where it goes on after closing is worked out from what exists, nothing else is stored. It writes with the same calls and edit locks as the editors (`entities/change.ts`). Nothing made up counts as progress: `examples` names the child and device to leave out. The window of an example device has only Status, Rules and Apps, without the footer.
 
 ## Themes
 

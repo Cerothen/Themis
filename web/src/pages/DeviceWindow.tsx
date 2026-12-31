@@ -24,6 +24,7 @@ import { KtDeviceState } from '../kit/KtDeviceState';
 import { KtTierBadge } from '../kit/KtTierBadge';
 import { minAndroid } from '../kit/support';
 import { useFormat } from '../lib/format';
+import { RemoveExamples } from './RemoveExamples';
 import { limitOf, VolumeForm } from './Volume';
 
 const UsbSetup = lazy(() => import('./UsbSetup').then((m) => ({ default: m.UsbSetup })));
@@ -101,7 +102,8 @@ export function DeviceFooter({ id }: { id: string }) {
   const send = useSend(id);
   const recent = useQuery({ queryKey: ['device-commands', id], enabled: command, queryFn: () => unwrap(api.GET('/api/v1/devices/{id}/commands', { params: { path: { id } } })), refetchInterval: 15_000 });
   const wake = useWake();
-  if (!command) return null;
+  const example = useDeviceStatus(id).data?.example;
+  if (!command || example) return null;
   // Ringing is known from the last ring or stop, also one sent from another browser.
   const last = (recent.data ?? []).filter((c) => c.kind === 'ring' || c.kind === 'stop_ring').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   const since = last?.ackedAt ?? last?.createdAt;
@@ -133,7 +135,7 @@ export function useDeviceActions(): KtRowAction<Ent>[] {
   const command = (group: string, label: string, Icon: typeof IconLock, kind: string, payload?: unknown): KtRowAction<Ent> => ({
     group, label, icon: <Icon size={16} />, hidden: (r) => !can('devices.command', r.id) || !works(kind, r.os), onClick: (r) => send.mutate({ id: r.id, kind, payload }),
   });
-  return [
+  const all: KtRowAction<Ent>[] = [
     { group: 'screen', label: t('dev.openScreen'), icon: <IconDeviceDesktop size={16} />, hidden: (r) => r.os === 'ios' || !can('devices.screen', r.id), onClick: (r) => openScreen(r.id) },
     { group: 'contact', label: t('dev.wakeNow'), icon: <IconBolt size={16} />, hidden: (r) => !can('devices.command', r.id), onClick: (r) => wake.mutate(r.id) },
     command('contact', t('dev.syncNow'), IconRefresh, 'sync'),
@@ -146,6 +148,8 @@ export function useDeviceActions(): KtRowAction<Ent>[] {
     command('rules', t('dev.resume'), IconPlayerPlay, 'resume_restrictions'),
     command('app', t('dev.cmd.update_app'), IconDownload, 'update_app'),
   ];
+  // The example device takes no commands.
+  return all.map((a) => ({ ...a, hidden: (r) => r.state === 'example' || !!a.hidden?.(r) }));
 }
 
 /** Nothing is asked of a device until the parent says so. */
@@ -250,6 +254,20 @@ function AppTrouble({ s, app }: { s: Status; app?: Schemas['AppID'] }) {
   );
 }
 
+/** In the place of a status that nothing will ever report. */
+function ExampleDevice() {
+  const { t } = useTranslation();
+  const admin = useCan()('admin');
+  return (
+    <Alert color="grape" title={t('devState.example')}>
+      <Stack align="flex-start">
+        <Text size="sm">{t('setup.exampleDevice')}</Text>
+        {admin && <RemoveExamples />}
+      </Stack>
+    </Alert>
+  );
+}
+
 /** Everything the device reports about itself. */
 export function DeviceStatusPanel({ id }: { id: string }) {
   const { t } = useTranslation();
@@ -261,6 +279,7 @@ export function DeviceStatusPanel({ id }: { id: string }) {
   const packages = useGamePackages();
   const s = q.data;
   if (!s) return <Loader size="sm" />;
+  if (s.example) return <ExampleDevice />;
   const tooNew = s.webEngine ? (packages.data ?? []).filter((g) => (g.versions?.[0]?.manifest.minChrome ?? 0) > s.webEngine!).map((g) => g.versions![0].manifest.name) : [];
   const names = new Map((caps.data?.features ?? []).map((f) => [f.id, f.name]));
   const place = s.location;

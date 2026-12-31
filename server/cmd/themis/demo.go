@@ -50,6 +50,7 @@ func demoCmd() *cobra.Command {
 					_, err = tx.ExecContext(ctx, q, args...)
 				}
 			}
+			exec(`INSERT INTO setting (key, value_json) VALUES ('setup', '{"state":"done"}')`)
 			device, place := ids.New(), ids.New()
 			exec(`INSERT INTO place (id, name, lat, lon) VALUES (?, 'School', 43.6629, -79.3957)`, place)
 			exec(`INSERT INTO device (id, name, os, model, public_key, last_seen_at) VALUES (?, 'Kitchen tablet', 'android', 'Sample tablet', x'00', ?)`, device, entity.Timestamp(time.Now()))

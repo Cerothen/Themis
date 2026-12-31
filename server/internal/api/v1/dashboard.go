@@ -22,7 +22,7 @@ type DeviceLive struct {
 	Name       string             `json:"name"`
 	OS         string             `json:"os"`
 	Connection string             `json:"connection" enum:"online,asleep,offline"`
-	State      string             `json:"state" enum:"awake,waking,asleep,no_answer,quiet,missing,new" doc:"See the status of a device"`
+	State      string             `json:"state" enum:"awake,waking,asleep,no_answer,quiet,missing,new,example" doc:"See the status of a device"`
 	LastSeenAt *string            `json:"lastSeenAt,omitempty" format:"date-time"`
 	Battery    *int               `json:"battery,omitempty"`
 	Now        *devices.DeviceNow `json:"now,omitempty" doc:"Who is using it, the app in front and the time left"`

@@ -165,7 +165,10 @@
     "wrong_password": "Falsches Passwort.",
     "start_again": "Das hat zu lange gedauert. Melden Sie sich noch einmal an.",
     "in_control": "Jemand anderes steuert dieses Gerät.",
-    "not_in_control": "Sie steuern dieses Gerät nicht."
+    "not_in_control": "Sie steuern dieses Gerät nicht.",
+    "example_device": "Das ist das Beispielgerät. Es nimmt keine Befehle an.",
+    "not_empty": "Es gibt bereits ein Kind oder ein Gerät, deshalb wurden keine Beispiele angelegt.",
+    "no_apps": "Die Versionen des Projekts konnten nicht gelesen werden. Prüfen Sie, ob der Server das Internet erreicht."
   },
   "f": {
     "accessibility": "Barrierefreiheit",
@@ -611,14 +614,6 @@
     },
     "onlyDevice": "Nur in Gerätrichtlinien. Eine Kinderrichtlinie hat diese Option nicht.",
     "onlyChild": "Nur in Kinderrichtlinien. Eine Gerätrichtlinie hat diese Option nicht."
-  },
-  "start": {
-    "intro": "Drei Schritte, um Themis einzurichten.",
-    "open": "Öffnen",
-    "step1": "1. Fügen Sie Ihr erstes Kind hinzu",
-    "step2": "2. Registrieren Sie ein Gerät mit der Android-App",
-    "step3": "3. Prüfen Sie die Standardrichtlinien oder starten Sie mit einer Vorlage",
-    "title": "Erste Schritte"
   },
   "tabs": {
     "activity": "Aktivität",
@@ -1934,7 +1929,9 @@
     "missing": "Vermisst",
     "missingHint": "Seit über einem Tag kein Kontakt zum Gerät.",
     "new": "Neu",
-    "newHint": "Das Gerät hat sich noch nicht gemeldet."
+    "newHint": "Das Gerät hat sich noch nicht gemeldet.",
+    "example": "Beispiel",
+    "exampleHint": "Von der Einrichtung erfunden. Es nimmt keine Befehle an."
   },
   "quick": {
     "title": "Schnell erledigt",
@@ -2065,5 +2062,88 @@
       "charging": "Wird geladen",
       "no_internet": "Keine Internetverbindung"
     }
+  },
+  "setup": {
+    "title": "Einrichtung",
+    "step": "Schritt {{n}} von {{all}}",
+    "goOn": "Fortsetzen",
+    "hide": "Nicht mehr anzeigen",
+    "next": "Weiter",
+    "skip": "Überspringen",
+    "later": "Später erledigen",
+    "left": {
+      "child": "Fügen Sie Ihr erstes Kind hinzu",
+      "apps": "Holen Sie die Apps für Ihre Geräte",
+      "device": "Verbinden Sie ein Gerät",
+      "done": "Erledigt",
+      "open": "Noch offen"
+    },
+    "start": {
+      "intro": "Willkommen. Wie möchten Sie beginnen?",
+      "examples": "Mit Beispielen beginnen",
+      "examplesText": "Fertige Regeln, die Sie nach Wunsch ändern:",
+      "has": {
+        "policies": "Richtlinien für kleine Kinder, mittlere Kinder und Jugendliche, jeweils mit einigen kostenlosen Spielen aus Google Play",
+        "car": "Eine Richtlinie, die das Zeitlimit im Auto aufhebt",
+        "child": "Ein Beispielkind und ein Beispielgerät zum Umsehen",
+        "chores": "Drei Aufgaben, die Zeit bringen"
+      },
+      "blank": "Leer beginnen",
+      "blankText": "Es wird nichts angelegt. Sie holen nur die Apps für Ihre Geräte, denn ohne sie lässt sich kein Gerät hinzufügen.",
+      "later": "Sie können dieses Fenster jederzeit schließen und auf der Übersicht weitermachen."
+    },
+    "child": {
+      "title": "Ihr Kind",
+      "intro": "Fügen Sie jetzt ein Kind hinzu. Die anderen können danach folgen.",
+      "have": "Bereits hinzugefügt: {{names}}",
+      "gradeHint": "Bestimmt, wie schwer die Lernspiele sind. Älter als Klasse 8: 8 wählen.",
+      "rules": "Regeln",
+      "rulesHint": "Nach der Klasse vorgeschlagen. Wählen Sie eine andere, wenn sie besser passt.",
+      "add": "Kind hinzufügen"
+    },
+    "time": {
+      "title": "Bildschirmzeit",
+      "intro": "Wann Geräte benutzt werden können und wie lange an jedem Tag. Eine Änderung gilt für jedes Kind mit dieser Richtlinie.",
+      "unit": "Min.",
+      "car": "Kein Limit im Auto (optional)",
+      "carText": "Wenn Ihr Auto WLAN hat, ist die Zeit für Ihre Kinder unbegrenzt, solange ihr Gerät es sieht.",
+      "carName": "Name des Auto-WLANs",
+      "carNone": "Leer lassen: keine Änderung",
+      "another": "Weiteres Kind hinzufügen"
+    },
+    "apps": {
+      "title": "Apps für Ihre Geräte",
+      "intro": "Ihre Geräte installieren die App von diesem Server und von nirgendwo sonst. Der Server holt die Apps der neuesten Version und signiert sie mit seinem eigenen Schlüssel.",
+      "get": "Apps holen",
+      "wait": "Das dauert ein bis zwei Minuten. Sie können inzwischen weitermachen.",
+      "here": "Die Apps sind bereit",
+      "failed": "Die Apps konnten nicht geholt werden",
+      "none": "Die neueste Version enthält keine Apps, die dieser Server verwenden kann.",
+      "byHand": "Oder laden Sie sie selbst aus der Version herunter und hier hoch:",
+      "openAgents": "Einstellungen › Agenten",
+      "needed": "Solange der Server die Apps nicht hat, kann kein Gerät hinzugefügt werden."
+    },
+    "device": {
+      "title": "Ihr erstes Gerät",
+      "intro": "Wählen Sie das System und folgen Sie den Schritten. Das Gerät erscheint hier von selbst, sobald es verbunden ist.",
+      "more": "Fügen Sie ein weiteres hinzu oder machen Sie weiter.",
+      "connected": "{{name}} ist verbunden",
+      "usedBy": "Benutzt von {{names}}",
+      "games": "Die Spiele aus der Richtlinie des Kindes installieren",
+      "gamesHint": "Sie kommen aus Google Play. Welche Apps das sind, steht unter Richtliniengruppen, Apps."
+    },
+    "done": {
+      "title": "Gut zu wissen",
+      "notify": "Lassen Sie sich über Anfragen benachrichtigen: Klicken Sie oben rechts auf Ihren Anfangsbuchstaben, dann Persönliche Einstellungen, Benachrichtigungen.",
+      "check": "Sehen Sie, was für ein Kind gerade gilt und warum: Berichte, Richtlinie.",
+      "policies": "Alles Weitere ändern Sie unter Richtlinien und Richtliniengruppen. Das Fragezeichen neben einem Titel erklärt die Seite.",
+      "backup": "Schalten Sie Sicherungen unter Einstellungen, Server ein.",
+      "remove": "Beispielkind und Beispielgerät entfernen",
+      "finish": "Fertig"
+    },
+    "exampleDevice": "Die Einrichtung hat dieses Gerät erfunden, damit Sie sich umsehen können. Dahinter antwortet nichts: Es nimmt keine Befehle an und meldet nichts.",
+    "remove": "Beispiele entfernen",
+    "removeBody": "Beispielkind und Beispielgerät werden gelöscht. Richtlinien, Gruppen und Aufgaben bleiben.",
+    "removed": "Die Beispiele sind entfernt"
   }
 }

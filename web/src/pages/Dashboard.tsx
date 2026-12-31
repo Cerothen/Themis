@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Alert, Card, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -9,6 +9,7 @@ import { useList, type Ent } from '../entities/rest';
 import { ChildrenNow, DevicesNow, LiveCards, WaitingCard } from './LiveCards';
 import { QuickActions } from './QuickActions';
 import { ReconnectCard } from './ReconnectCard';
+import { SetupCard } from './Setup';
 
 /** Dashboard: who and what is set up, what is waiting for an answer, and what is going on right now. */
 export function Dashboard() {
@@ -38,17 +39,7 @@ export function Dashboard() {
           </Card>
         ))}
       </SimpleGrid>
-      {can('children.edit') && children.data?.length === 0 && devices.data?.length === 0 && (
-        <Card withBorder>
-          <Title order={4} mb="xs">{t('start.title')}</Title>
-          <Text size="sm" c="dimmed" mb="sm">{t('start.intro')}</Text>
-          <Stack gap="xs">
-            <Group justify="space-between" wrap="nowrap"><Text size="sm">{t('start.step1')}</Text><Button size="compact-sm" variant="light" onClick={go('children')}>{t('start.open')}</Button></Group>
-            <Group justify="space-between" wrap="nowrap"><Text size="sm">{t('start.step2')}</Text><Button size="compact-sm" variant="light" onClick={go('devices')}>{t('start.open')}</Button></Group>
-            <Group justify="space-between" wrap="nowrap"><Text size="sm">{t('start.step3')}</Text><Button size="compact-sm" variant="light" onClick={go('policies', 'defaults')}>{t('start.open')}</Button></Group>
-          </Stack>
-        </Card>
-      )}
+      {can('admin') && <SetupCard />}
       {can('devices.enroll') && <ReconnectCard />}
       {(can('requests.decide') || can('chores.manage')) && <WaitingCard />}
       {(can('children.view') || can('devices.view')) && <LiveCards />}

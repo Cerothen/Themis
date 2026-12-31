@@ -1,0 +1,51 @@
+# Starter template: little kids (JK to grade 2). Imported like an exported
+# policy: primitives are created by name when they do not exist, and reused when
+# they do, so names of things that differ between templates must differ too.
+name: Little kids
+kind: child
+color: "#2f9e44"
+note: JK to grade 2. Short sessions with a few picked games. More time can be earned with the easier learning games, without word problems.
+settings:
+  time.outside_windows: no_access
+  time.allow_requests: true
+  software.unmatched: deny
+  software.install_requests: false
+  home.launcher: managed
+  games.arcade: true
+  games.read_aloud: "on"
+  web.safe_search: true
+  web.youtube: strict
+items:
+  - { kind: schedule, name: Little kids' week }
+  - { kind: software, name: Games for little kids, os: android, action: schedule }
+softwareGroups:
+  - name: Games for little kids
+    os: android
+    note: Khan Academy Kids, PBS KIDS Games and GCompris, all free on Google Play.
+    packages:
+      - { packageName: org.khankids.android }
+      - { packageName: org.pbskids.gamesapp }
+      - { packageName: net.gcompris.full }
+schedules:
+  - name: Little kids' week
+    windows:
+      - { daysMask: 31, start: "15:30", end: "18:30", mode: time_limited, limitMinutes: 30, earningAllowed: true, earning: Easier games, allowBank: true }
+      - { daysMask: 96, start: "09:00", end: "18:30", mode: time_limited, limitMinutes: 60, earningAllowed: true, earning: Easier games, allowBank: true }
+earnings:
+  - name: Easier games
+    secondsPerCorrect: 60
+    maxMinutesPerWindow: 15
+    items:
+      - { gameGroup: Easier games }
+gameGroups:
+  - name: Easier games
+    note: For children who can't read well yet. No word problems.
+    games:
+      - { game: matching }
+      - { game: patterns }
+      - { game: shapes }
+      - { game: tracing }
+      - { game: spot_difference }
+      - { game: animal_sort }
+      - { game: missing_number }
+      - { game: arithmetic }

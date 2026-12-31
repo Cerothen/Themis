@@ -81,9 +81,14 @@ A policy linked to nobody does nothing. Press the number under **Used by** in th
 
 | Template | What it sets up |
 | --- | --- |
-| Young child | Short weekday sessions that can be extended by earning, a longer weekend, nothing at night, strict YouTube |
-| Preteen | Limits after school and on weekends, earning allowed, no access late at night |
-| Teen | No limit during the day, earning still possible, phone down overnight |
+| Little kids | JK to grade 2. After school until 18:30, 30 minutes on weekdays and 60 on weekends. Up to 15 minutes more can be earned with eight easier games, none with word problems. Only the picked games open, strict YouTube |
+| Middle kids | Grades 3 to 6. After school until 19:30 (20:30 on Friday and Saturday), 60 to 120 minutes. Up to 30 minutes more with every learning game |
+| Teens | Grade 7 and up. Until 21:30 (23:00 on Friday and Saturday), 90 to 180 minutes. More time comes from [chores](chores-and-requests.md#chores), not from games. The SMS app always works, and any home screen can be used |
+| In the car | No time limit while the device can see the car's Wi-Fi. Enter its name in the **Triggers** tab and link the policy above the child's others |
+
+The first three also have a software group with a few free games from Google Play. To put those on a device, link the group under [Always installed](devices.md#always-installed).
+
+About the car: time used there still counts, so a child who plays for an hour in the car has used an hour of that day's window once home again. Anybody can give a network the same name; adding the router's address to the trigger rules that out. If the car has Bluetooth but no Wi-Fi, use that as the trigger instead.
 
 Groups that already exist here by the same name are used as they are and not changed. The result lists what was made, what was reused, and which passwords you have to type in again.
 

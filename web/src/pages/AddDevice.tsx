@@ -119,7 +119,23 @@ function Ios() {
   );
 }
 
-/** Adding a device: Android by code, over USB from this browser or with commands; iOS by code; Windows with an installer. */
+/** The ways to add a device: Android by code, over USB from this browser or with commands; iOS by code; Windows with an installer. */
+export function DeviceWays({ os, opened }: { os: System; opened: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <Tabs defaultValue={os}>
+      <Tabs.List mb="md">
+        <Tabs.Tab value="android">{t('os.android')}</Tabs.Tab>
+        <Tabs.Tab value="ios">{t('os.ios')}</Tabs.Tab>
+        <Tabs.Tab value="windows">{t('os.windows')}</Tabs.Tab>
+      </Tabs.List>
+      <Tabs.Panel value="android"><Android opened={opened} /></Tabs.Panel>
+      <Tabs.Panel value="ios"><Ios /></Tabs.Panel>
+      <Tabs.Panel value="windows"><Windows /></Tabs.Panel>
+    </Tabs>
+  );
+}
+
 export function AddDevice({ os }: { os: System }) {
   const { t } = useTranslation();
   const can = useCan();
@@ -129,16 +145,7 @@ export function AddDevice({ os }: { os: System }) {
     <>
       <Button leftSection={<IconPlus size={16} />} onClick={() => setOpened(true)}>{t('add.title')}</Button>
       <Modal opened={opened} onClose={() => setOpened(false)} title={<HelpTitle to={WINDOW_HELP.addDevice}>{t('add.title')}</HelpTitle>} size="lg">
-        <Tabs defaultValue={os}>
-          <Tabs.List mb="md">
-            <Tabs.Tab value="android">{t('os.android')}</Tabs.Tab>
-            <Tabs.Tab value="ios">{t('os.ios')}</Tabs.Tab>
-            <Tabs.Tab value="windows">{t('os.windows')}</Tabs.Tab>
-          </Tabs.List>
-          <Tabs.Panel value="android"><Android opened={opened} /></Tabs.Panel>
-          <Tabs.Panel value="ios"><Ios /></Tabs.Panel>
-          <Tabs.Panel value="windows"><Windows /></Tabs.Panel>
-        </Tabs>
+        <DeviceWays os={os} opened={opened} />
       </Modal>
     </>
   );

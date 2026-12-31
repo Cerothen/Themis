@@ -1,0 +1,13 @@
+# Starter template: no time limit while the car's Wi-Fi is in range.
+name: In the car
+kind: child
+color: "#e8590c"
+note: No time limit while the device can see the car's Wi-Fi. Enter its name under Triggers, and link this policy above the child's others.
+settings: {}
+items:
+  - { kind: schedule, name: In the car }
+triggers: { op: any, items: [{ kind: wifi_seen, name: Car Wi-Fi }] }
+schedules:
+  - name: In the car
+    windows:
+      - { daysMask: 127, start: "00:00", end: "24:00", mode: unlimited, earningAllowed: false, allowBank: false }

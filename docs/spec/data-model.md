@@ -13,6 +13,7 @@ Every table a parent edits has `name`, `note`, `color`, and when and by whom it 
 - `child`: grade, sign-in look, accessibility, `earning_override`. With `child_avatar`, `child_credential` (kind and salted hash), `child_arcade` (free-time games, ordered).
 - `device`: system, model, versions, tier. With `device_assignment` and `device_assignment_child` (who uses it), `device_capability`, `device_now`, `device_location` (newest only), `device_app` (`home`: it can be the home screen), `device_user` (the accounts of the device, each with its child and app list), `device_override_pin` and `device_network` (both sealed), `device_software` (software groups whose apps it always has), `device_wake`, `device_command`, `file_transfer`.
 - The app in another account of a device is a `device` too, with `parent_id` and `user_key`. Its assignment is a copy that the server makes from the parent's `device_user`; it is never listed or edited itself.
+- `device.example`: made up by the first setup. It has no key, so nothing can sign in as it; its state is `example`, commands for it are refused (409 `example_device`), nothing is installed on it and it is never reported as quiet.
 - Identity: `enrollment_token`, `device_cert`, `device_challenge`, `device_token`, `reconnect_request`.
 
 ## Policies
@@ -47,3 +48,5 @@ Learning: `game` (built-in and custom; `arcade` is the kind of the active versio
 ## Server
 
 `setting`, `edit_lock`, `rules_revision`, `notify_target` (a browser is one too), `agent_package`, `backup_run`, `app` and `app_icon` (every app seen anywhere).
+
+The setting `setup` has the state of the first setup and the ids of what a start with examples made. A server that had users, children or devices before the setup existed is `done`.

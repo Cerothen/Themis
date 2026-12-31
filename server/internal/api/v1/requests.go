@@ -12,8 +12,18 @@ import (
 
 	"github.com/Cerothen/themis/server/internal/api/crud"
 	"github.com/Cerothen/themis/server/internal/auth"
+	"github.com/Cerothen/themis/server/internal/devices"
 	"github.com/Cerothen/themis/server/internal/entity"
 )
+
+// enqueue queues a command that a person asked for. The example device has nobody to carry it out.
+func (d *Deps) enqueue(ctx context.Context, deviceID, kind string, payload json.RawMessage, user string) (*devices.Command, error) {
+	cmd, err := d.Devices.Enqueue(ctx, deviceID, kind, payload, user)
+	if errors.Is(err, devices.ErrExample) {
+		return nil, huma.Error409Conflict("example_device")
+	}
+	return cmd, err
+}
 
 // send queues a command for a device and pushes or wakes it.
 func (d *Deps) send(ctx context.Context, deviceID, kind string, payload any, user string) (string, error) {
@@ -21,7 +31,7 @@ func (d *Deps) send(ctx context.Context, deviceID, kind string, payload any, use
 	if err != nil {
 		return "", err
 	}
-	cmd, err := d.Devices.Enqueue(ctx, deviceID, kind, b, user)
+	cmd, err := d.enqueue(ctx, deviceID, kind, b, user)
 	if err != nil {
 		return "", err
 	}

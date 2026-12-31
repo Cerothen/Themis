@@ -271,7 +271,7 @@ func (d *Deps) InstallRequired(ctx context.Context, device string) {
 	d.requiring.Lock()
 	defer d.requiring.Unlock()
 	var agents []string
-	err := d.each(ctx, `SELECT DISTINCT d.id FROM device d JOIN device_software s ON s.device_id = coalesce(d.parent_id, d.id) WHERE ?1 IN ('', d.id)`, []any{device}, func(scan func(...any) error) error {
+	err := d.each(ctx, `SELECT DISTINCT d.id FROM device d JOIN device_software s ON s.device_id = coalesce(d.parent_id, d.id) WHERE d.example = 0 AND ?1 IN ('', d.id)`, []any{device}, func(scan func(...any) error) error {
 		var id string
 		err := scan(&id)
 		agents = append(agents, id)

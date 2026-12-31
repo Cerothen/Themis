@@ -15,6 +15,7 @@ The **Status** column says whether a device is in touch. Hold the pointer or a f
 | Quiet | It didn't make contact when it was due: switched off, or without a network |
 | Missing | Overdue, and not heard from for more than a day |
 | New | Not heard from yet |
+| Example | Made up by [the setup](getting-started.md#the-setup) to look around with. It takes no commands |
 
 Click a device to open its window. The bar at the bottom has **Wake** (make it connect now), **Sync** (fetch rules and send everything) and **Ring** (a loud sound until somebody taps *Found it* or you press **Stop ringing**). A command for a sleeping device waits until it connects.
 

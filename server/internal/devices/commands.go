@@ -42,6 +42,9 @@ func scanCommand(r interface{ Scan(...any) error }) (Command, error) {
 	return c, err
 }
 
+// ErrExample is the answer to a command for the example device, which nobody would carry out.
+var ErrExample = errors.New("example_device")
+
 // Enqueue adds a command for a device. createdBy is empty when the server itself sends it.
 func (s *Service) Enqueue(ctx context.Context, deviceID, kind string, payload json.RawMessage, createdBy string) (*Command, error) {
 	if !slices.Contains(CommandKinds, kind) {
@@ -53,8 +56,10 @@ func (s *Service) Enqueue(ctx context.Context, deviceID, kind string, payload js
 	if !json.Valid(payload) {
 		return nil, errors.New("payload must be JSON")
 	}
-	if _, err := s.Get(ctx, deviceID); err != nil {
+	if dev, err := s.Get(ctx, deviceID); err != nil {
 		return nil, err
+	} else if dev.Example {
+		return nil, ErrExample
 	}
 	id := ids.New()
 	if _, err := s.DB.ExecContext(ctx, `INSERT INTO device_command (id, device_id, kind, payload_json, created_by) VALUES (?, ?, ?, ?, nullif(?, ''))`,

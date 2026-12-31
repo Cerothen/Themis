@@ -3585,6 +3585,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How far the first setup is (administrators only) */
+        get: operations["get-setup"];
+        /** Put off, finish or reopen the first setup (administrators only) */
+        put: operations["set-setup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/setup/examples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make the starter policies, an example child, an example device and example chores. 409 not_empty when there is a child or a device already (administrators only) */
+        post: operations["create-examples"];
+        /** Remove the example child and the example device. Policies and chores stay (administrators only) */
+        delete: operations["delete-examples"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/signing-key": {
         parameters: {
             query?: never;
@@ -5039,7 +5075,7 @@ export interface components {
              * @description See the status of a device
              * @enum {string}
              */
-            state: "awake" | "waking" | "asleep" | "no_answer" | "quiet" | "missing" | "new";
+            state: "awake" | "waking" | "asleep" | "no_answer" | "quiet" | "missing" | "new" | "example";
         };
         DeviceSoftware: {
             /**
@@ -5071,6 +5107,8 @@ export interface components {
             debugBuild: boolean;
             /** Format: date-time */
             enrolledAt: string;
+            /** @description Made up by the setup to look around with. It takes no commands */
+            example?: boolean;
             id: string;
             /** @description On a device with several user accounts that each run the app: the one on its screen, or that was last. Who uses it, the battery and what it can do are that account's */
             inUse?: components["schemas"]["DevicesAccountInUse"];
@@ -5134,10 +5172,10 @@ export interface components {
              */
             silentSince?: string;
             /**
-             * @description What to tell a person: awake: live connection; waking: a wake-up was sent and may still be answered; asleep: next check-in not long overdue; no_answer: asleep, and did not answer the last wake-up; quiet: overdue; missing: overdue and not heard from for a day; new: never heard from
+             * @description What to tell a person: awake: live connection; waking: a wake-up was sent and may still be answered; asleep: next check-in not long overdue; no_answer: asleep, and did not answer the last wake-up; quiet: overdue; missing: overdue and not heard from for a day; new: never heard from; example: made up by the setup, takes no commands
              * @enum {string}
              */
-            state: "awake" | "waking" | "asleep" | "no_answer" | "quiet" | "missing" | "new";
+            state: "awake" | "waking" | "asleep" | "no_answer" | "quiet" | "missing" | "new" | "example";
             timezone: string;
             /** @description Why the device couldn't install the newest app */
             updateProblem?: components["schemas"]["DevicesUpdateProblem"];
@@ -7450,6 +7488,30 @@ export interface components {
              */
             readonly $schema?: string;
             password: string;
+        };
+        Setup: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Setup.json
+             */
+            readonly $schema?: string;
+            /** @description What the setup made for a start with examples and is still there */
+            readonly examples?: components["schemas"]["SetupExample"];
+            /**
+             * @description new: nobody has begun, the web app opens it by itself; started: begun or put off; done: finished, or a server from before the setup existed
+             * @enum {string}
+             */
+            state: "new" | "started" | "done";
+        };
+        SetupExample: {
+            childId?: string;
+            choreIds: string[] | null;
+            deviceId?: string;
+            /** @description Policy ids by the id of their starter template */
+            policies: {
+                [key: string]: string;
+            };
         };
         SharedChild: {
             /**
@@ -18156,6 +18218,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestOutBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Setup"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Setup"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Setup"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-examples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Setup"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["V2ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-examples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Setup"];
                 };
             };
             /** @description Error */

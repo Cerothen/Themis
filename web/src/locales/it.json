@@ -165,7 +165,10 @@
     "wrong_password": "Password errata.",
     "start_again": "È passato troppo tempo. Accedi di nuovo.",
     "in_control": "Qualcun altro sta controllando questo dispositivo.",
-    "not_in_control": "Non hai il controllo di questo dispositivo."
+    "not_in_control": "Non hai il controllo di questo dispositivo.",
+    "example_device": "Questo è il dispositivo di esempio. Non accetta comandi.",
+    "not_empty": "Esiste già un bambino o un dispositivo, perciò gli esempi non sono stati creati.",
+    "no_apps": "Impossibile leggere le versioni del progetto. Verifichi che il server raggiunga Internet."
   },
   "f": {
     "accessibility": "Accessibilità",
@@ -611,14 +614,6 @@
     },
     "onlyDevice": "Solo nelle politiche del dispositivo. Una politica del bambino non ha questa opzione.",
     "onlyChild": "Solo nelle politiche del bambino. Una politica del dispositivo non ha questa opzione."
-  },
-  "start": {
-    "intro": "Tre passi per configurare Themis.",
-    "open": "Apri",
-    "step1": "1. Aggiungi il primo bambino",
-    "step2": "2. Registra un dispositivo con l'app Android",
-    "step3": "3. Controlla le politiche predefinite o parti da un modello",
-    "title": "Per iniziare"
   },
   "tabs": {
     "activity": "Attività",
@@ -1934,7 +1929,9 @@
     "missing": "Disperso",
     "missingHint": "Nessun contatto con il dispositivo da più di un giorno.",
     "new": "Nuovo",
-    "newHint": "Il dispositivo non si è ancora fatto sentire."
+    "newHint": "Il dispositivo non si è ancora fatto sentire.",
+    "example": "Esempio",
+    "exampleHint": "Inventato dalla configurazione. Non accetta comandi."
   },
   "quick": {
     "title": "Azioni rapide",
@@ -2065,5 +2062,88 @@
       "charging": "In carica",
       "no_internet": "Nessuna connessione internet"
     }
+  },
+  "setup": {
+    "title": "Configurazione",
+    "step": "Passo {{n}} di {{all}}",
+    "goOn": "Continua",
+    "hide": "Non mostrare più",
+    "next": "Avanti",
+    "skip": "Salta",
+    "later": "Più tardi",
+    "left": {
+      "child": "Aggiunga il primo bambino",
+      "apps": "Scarichi le app per i dispositivi",
+      "device": "Colleghi un dispositivo",
+      "done": "Fatto",
+      "open": "Da fare"
+    },
+    "start": {
+      "intro": "Benvenuti. Come vuole iniziare?",
+      "examples": "Inizia con esempi",
+      "examplesText": "Regole già pronte, da modificare come preferisce:",
+      "has": {
+        "policies": "Politiche per bambini piccoli, bambini medi e ragazzi, ognuna con alcuni giochi gratuiti di Google Play",
+        "car": "Una politica che toglie il limite di tempo in auto",
+        "child": "Un bambino e un dispositivo di esempio per esplorare",
+        "chores": "Tre incarichi che fanno guadagnare tempo"
+      },
+      "blank": "Inizia da zero",
+      "blankText": "Non viene creato nulla. Scarica solo le app per i dispositivi, perché senza di esse non si può aggiungere alcun dispositivo.",
+      "later": "Può chiudere questa finestra in qualsiasi momento e continuare dal pannello."
+    },
+    "child": {
+      "title": "Il bambino",
+      "intro": "Aggiunga ora un bambino. Gli altri possono seguire.",
+      "have": "Già aggiunti: {{names}}",
+      "gradeHint": "Determina la difficoltà dei giochi didattici. Oltre la classe 8: scelga 8.",
+      "rules": "Regole",
+      "rulesHint": "Suggerite in base alla classe. Ne scelga un’altra se è più adatta.",
+      "add": "Aggiungi bambino"
+    },
+    "time": {
+      "title": "Tempo di utilizzo",
+      "intro": "Quando si possono usare i dispositivi e per quanto ogni giorno. Una modifica vale per ogni bambino con quella politica.",
+      "unit": "min",
+      "car": "Nessun limite in auto (facoltativo)",
+      "carText": "Se l’auto ha il Wi-Fi, il tempo dei bambini è illimitato finché il loro dispositivo lo vede.",
+      "carName": "Nome del Wi-Fi dell’auto",
+      "carNone": "Lasciare vuoto per non cambiare",
+      "another": "Aggiungi un altro bambino"
+    },
+    "apps": {
+      "title": "App per i dispositivi",
+      "intro": "I dispositivi installano l’app da questo server e da nessun’altra parte. Il server scarica le app della versione più recente e le firma con la propria chiave.",
+      "get": "Scarica le app",
+      "wait": "Richiede uno o due minuti. Intanto può proseguire.",
+      "here": "Le app sono pronte",
+      "failed": "Impossibile scaricare le app",
+      "none": "La versione più recente non contiene app utilizzabili da questo server.",
+      "byHand": "Oppure le scarichi dalla versione e le carichi qui:",
+      "openAgents": "Impostazioni › Agenti",
+      "needed": "Nessun dispositivo può essere aggiunto finché il server non ha le app."
+    },
+    "device": {
+      "title": "Il primo dispositivo",
+      "intro": "Scelga il sistema e segua i passi. Il dispositivo compare qui da solo quando è collegato.",
+      "more": "Ne aggiunga un altro o prosegua.",
+      "connected": "{{name}} è collegato",
+      "usedBy": "Usato da {{names}}",
+      "games": "Installa i giochi della politica del bambino",
+      "gamesHint": "Provengono da Google Play. L’elenco è in Gruppi di regole, App."
+    },
+    "done": {
+      "title": "Buono a sapersi",
+      "notify": "Riceva avvisi sulle richieste: faccia clic sulla sua iniziale in alto a destra, poi Impostazioni personali, Notifiche.",
+      "check": "Veda che cosa vale per un bambino in ogni momento, e perché: Report, Politica.",
+      "policies": "Modifichi tutto il resto in Politiche e Gruppi di regole. Il punto interrogativo accanto a un titolo spiega la pagina.",
+      "backup": "Attivi i backup in Impostazioni, Server.",
+      "remove": "Rimuovi il bambino e il dispositivo di esempio",
+      "finish": "Fine"
+    },
+    "exampleDevice": "La configurazione ha inventato questo dispositivo per permetterle di esplorare. Dietro non risponde nulla: non accetta comandi e non segnala nulla.",
+    "remove": "Rimuovi gli esempi",
+    "removeBody": "Il bambino e il dispositivo di esempio vengono eliminati. Politiche, gruppi e incarichi restano.",
+    "removed": "Gli esempi sono stati rimossi"
   }
 }

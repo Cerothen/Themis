@@ -6,6 +6,7 @@
 package policyspec
 
 //go:generate cp ../../../shared/policy/settings.yaml data/settings.yaml
+//go:generate cp ../../../shared/policy/examples.yaml data/examples.yaml
 //go:generate cp ../../../shared/hardware/features.yaml data/hardware.yaml
 //go:generate cp ../../../shared/permissions.yaml data/permissions.yaml
 //go:generate cp ../../../shared/notify/services.yaml data/notify.yaml

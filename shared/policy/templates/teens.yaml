@@ -1,0 +1,37 @@
+# Starter template: teens (grade 7 and up).
+name: Teens
+kind: child
+color: "#6741d9"
+note: Grade 7 and up. Longer evenings, phone down overnight. More time comes from chores, not from games. Text messages always work, and any home screen can be used.
+settings:
+  time.outside_windows: no_access
+  time.allow_requests: true
+  time.chores: true
+  software.install_requests: true
+  home.launcher: free
+  web.safe_search: true
+items:
+  - { kind: schedule, name: Teens' week }
+  - { kind: software, name: Text messages, os: android, action: allow }
+  - { kind: software, name: Games for teens, os: android, action: schedule }
+softwareGroups:
+  - name: Text messages
+    os: android
+    note: Google Messages and Samsung Messages. Add the SMS app of the phone if it is another one.
+    packages:
+      - { packageName: com.google.android.apps.messaging }
+      - { packageName: com.samsung.android.messaging }
+  - name: Games for teens
+    os: android
+    note: Unciv, SuperTuxKart and Lichess, all free on Google Play.
+    packages:
+      - { packageName: com.unciv.app }
+      - { packageName: org.supertuxkart.stk }
+      - { packageName: org.lichess.mobileV2 }
+schedules:
+  - name: Teens' week
+    windows:
+      - { daysMask: 15, start: "15:30", end: "21:30", mode: time_limited, limitMinutes: 90, earningAllowed: false, allowBank: true }
+      - { daysMask: 16, start: "15:30", end: "23:00", mode: time_limited, limitMinutes: 150, earningAllowed: false, allowBank: true }
+      - { daysMask: 32, start: "09:00", end: "23:00", mode: time_limited, limitMinutes: 180, earningAllowed: false, allowBank: true }
+      - { daysMask: 64, start: "09:00", end: "21:30", mode: time_limited, limitMinutes: 180, earningAllowed: false, allowBank: true }

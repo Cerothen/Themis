@@ -106,5 +106,5 @@ export const NOT_LISTED: string[] = [
   'dev.noRules', 'dev.onlyApps', 'dev.messageTitle', 'dev.messageBody', 'dev.wireguardConfig', 'cg.picture.title', 'cg.seed', 'cg.mute', 'dev.typeText',
   'n.from', 'n.to', 'n.service', 'n.minUrgency', 'n.enabled', 'n.household', 'rep.child', 'rep.children', 'rep.show',
   'req.addTo', 'links.find', 'sw.allDevices', 'sw.source', 'inst.file', 'f.packageName', 'inst.arguments', 'usb.which', 'f.username',
-  'login.password', 'vol.label', 'f.os', 'f.policyKind',
+  'login.password', 'vol.label', 'f.os', 'f.policyKind', 'setup.time.carName', 'setup.device.games', 'f.whoUses', 'setup.done.remove',
 ];

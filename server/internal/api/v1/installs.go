@@ -180,7 +180,7 @@ func (d *Deps) pushFile(ctx context.Context, dev, file, by string) (*devices.Com
 	if err != nil {
 		return nil, err
 	}
-	cmd, err := d.Devices.Enqueue(ctx, to, c.Kind, c.Payload, by)
+	cmd, err := d.enqueue(ctx, to, c.Kind, c.Payload, by)
 	if err != nil {
 		return nil, err
 	}
