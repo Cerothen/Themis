@@ -27,5 +27,8 @@
   "data_bars": "data-bars",
   "food_chain": "food-chain",
   "circuit": "circuit-builder",
-  "tangram": "tangram"
+  "tangram": "tangram",
+  "spot_difference": "spot-the-difference",
+  "make_way": "make-way",
+  "animal_sort": "animal-sort"
 }

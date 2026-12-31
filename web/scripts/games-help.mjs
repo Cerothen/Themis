@@ -188,4 +188,22 @@ export const GAMES = {
     data: 'Sets of pieces to grade 4, then the full set. The shapes are put together anew for every round.',
     fixed: 'the pieces and the shape. Any way to fill it without gaps is right',
   },
+  spot_difference: {
+    what: 'Find everything that isn’t the same in two pictures. Each difference is named when it is found, and wrong taps cost hearts.',
+    grades: 'JK and SK look for three big differences, such as a missing cat or another colour. The pictures get fuller and the differences smaller up to eight in grade 8: one petal more, a turned clock hand, something that faces the other way, or has moved a little. Signs show what the grade learns, from single digits to decimals (5), fractions (6), numbers below zero (7) and powers (8). From grade 6 the second picture is a mirror image, and in grade 8 it is upside down or turned halfway round.',
+    data: '6 scenes, 38 things to put in them and 9 kinds of differences. The pictures are drawn anew for every round.',
+    fixed: 'both pictures, the differences, and how the second picture is turned',
+  },
+  make_way: {
+    what: 'Slide cars and trucks out of the way until the fire truck, or another one in a hurry, can drive out.',
+    grades: 'Two moves are enough in JK, on a road of 5 by 5 squares with three others on it. The road grows to 6 by 6 in grade 2, and the fewest moves go from 4 there to 8 in grade 4 and about 10 to 18 in grades 7 and 8, so the child has to plan ahead.',
+    data: 'No list: the road is filled anew for every round, and the computer works out the shortest way to be sure that there is one.',
+    fixed: 'the road and everything on it. Any way out is right, however many moves it takes; the fewest are shown as “Best”',
+  },
+  animal_sort: {
+    what: 'Move animals from tube to tube until each kind has one of its own. Only those on top can move, onto their own kind or into an empty tube.',
+    grades: 'JK and SK sort three kinds, three and then four of each. There are four kinds to grade 3, five in grades 4 and 5, six in grades 6 and 7 and seven in grade 8. From grade 3 several mixes are tried and the one is taken in which it is easiest to get stuck without a plan.',
+    data: '10 animals. The tubes are mixed anew for every round, and only mixes that can be sorted are used.',
+    fixed: 'the animals and how the tubes are filled. Any way to sort them is right, and moves can be undone',
+  },
 };

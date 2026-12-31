@@ -37,3 +37,6 @@ games:
   - { key: food_chain, name: Food Chain, category: science, gradeMin: -1, gradeMax: 8 }
   - { key: circuit, name: Circuit Builder, category: science, gradeMin: -1, gradeMax: 8 }
   - { key: tangram, name: Tangram, category: spatial, gradeMin: -1, gradeMax: 8 }
+  - { key: spot_difference, name: Spot the Difference, category: spatial, gradeMin: -1, gradeMax: 8 }
+  - { key: make_way, name: Make Way, category: spatial, gradeMin: -1, gradeMax: 8 }
+  - { key: animal_sort, name: Animal Sort, category: math, gradeMin: -1, gradeMax: 8 }

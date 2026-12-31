@@ -8,7 +8,7 @@ To let a child earn: set their **grade** ([Children](children.md)), make or choo
 
 ## Games
 
-**Learning › Games** lists the 29 [built-in games](built-in-games.md) and your own.
+**Learning › Games** lists the 32 [built-in games](built-in-games.md) and your own.
 
 ![The list of games](images/games.webp)
 

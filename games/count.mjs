@@ -1,5 +1,5 @@
 // Estimates how many different questions each game can ask in each grade, for the help page
-// docs/guide/built-in-games.md: `npm run count` writes ../shared/games/variety.json. About two minutes.
+// docs/guide/built-in-games.md: `npm run count [-- game,game]` writes ../shared/games/variety.json. About two minutes for all.
 //
 // It plays many rounds and looks at how often the same question comes back (the Chao1 estimate:
 // seen + once² / 2 · twice). That is a lower limit. When nothing came back twice, the number is at least
@@ -15,7 +15,7 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 const here = fileURLToPath(new URL('.', import.meta.url));
 const GRADES = ['JK', 'SK', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8'];
 /** Rounds per grade; fewer where making one takes long. */
-const ROUNDS = { tangram: 2000, logic: 6000, word_search: 3000, cannon: 3000 };
+const ROUNDS = { tangram: 2000, logic: 6000, word_search: 3000, cannon: 3000, make_way: 400, animal_sort: 1200 };
 
 const sorted = (list) => list.map((v) => JSON.stringify(v)).sort();
 /** Only the question of a puzzle made of a text and an answer. */
@@ -29,6 +29,8 @@ const SAME = {
   'measurement.clocks': (p) => p,
   'shapes.holes': (p) => [sorted(p.holes), sorted(p.pieces.map((x) => [x.shape, x.turn]))],
   'shapes.fence': (p) => p,
+  // Another kind of animal in the same places is the same puzzle.
+  animal_sort: (p) => { const seen = []; return [p.high, p.start.map((t) => t.map((k) => { if (!seen.includes(k)) seen.push(k); return seen.indexOf(k); }))]; },
   balance: (p) => [p.times, p.plus, p.total],
   bolts: (p) => [p.marks, sorted(p.clues)],
   cannon: (p) => [p.launch, p.hoop, p.wall, p.wind],
@@ -38,12 +40,15 @@ const SAME = {
   food_chain: (p) => p.chain,
   // Another animal on the podium is the same puzzle.
   logic: (p) => [p.performers.length, sorted(p.clues), p.clues[0].is === 'size' && p.performers.map((x) => x.size)],
+  make_way: (p) => [p.size, sorted(p.vehicles.map((v, i) => [v, p.start[i]]))],
   map_grid: (p) => [p.target, p.how],
   matching: (p) => [p.topic, sorted(p.pairs)],
   money: (p) => [p.target, p.price, p.most, p.coins],
   potion: (p) => [p.target, p.ratio, p.size, p.beakers],
   rotation: (p) => [p.size, p.start, p.target],
   sentences: (p) => p.parts.map((x) => (typeof x === 'string' ? x : x.choices[x.right])),
+  // The pictures are new every time; what counts is what differs in which scene.
+  spot_difference: (p) => [p.scene, p.lie, sorted(p.differences.map((d) => d.words))],
   spelling: (p) => p.word,
   symmetry: (p) => [p.size, p.line, p.pattern],
   tangram: (p) => sorted(p.solution.map((v, i) => [p.pieces[i], v])),
@@ -72,7 +77,8 @@ function estimate(seen, rounds) {
 }
 
 if (isMainThread) {
-  const games = readdirSync(`${here}src/games`).sort(), left = [...games], out = {};
+  const only = process.argv[2]?.split(','), file = `${here}../shared/games/variety.json`, out = only ? JSON.parse(readFileSync(file, 'utf8')) : {};
+  const games = readdirSync(`${here}src/games`).sort(), left = games.filter((g) => !only || only.includes(g));
   await Promise.all(Array.from({ length: Math.min(cpus().length, games.length) }, () => new Promise((done, fail) => {
     const next = () => {
       const game = left.shift();
@@ -81,7 +87,7 @@ if (isMainThread) {
     };
     next();
   })));
-  writeFileSync(`${here}../shared/games/variety.json`, `${JSON.stringify(Object.fromEntries(games.map((g) => [g, out[g]])), null, 1)}\n`);
+  writeFileSync(file, `${JSON.stringify(Object.fromEntries(games.map((g) => [g, out[g]])), null, 1)}\n`);
 } else {
   const game = workerData, rounds = ROUNDS[game] ?? 12000;
   const { outputFiles } = await build({

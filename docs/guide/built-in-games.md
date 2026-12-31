@@ -2,10 +2,11 @@
 
 # Built-in games
 
-29 games come with the server. All of them can earn time and can be put on a child's free-time list, work without internet, and follow the child's grade from JK (about 4 years) to grade 8, along the Ontario curriculum. Press **Try** under **Learning › Games** to play any of them in the browser.
+32 games come with the server. All of them can earn time and can be put on a child's free-time list, work without internet, and follow the child's grade from JK (about 4 years) to grade 8, along the Ontario curriculum. Press **Try** under **Learning › Games** to play any of them in the browser.
 
 | Game | Subject | Grades | Different questions |
 | --- | --- | --- | --- |
+| [Animal Sort](#animal-sort) | Mathematics | JK to 8 | 720k+ |
 | [Arithmetic](#arithmetic) | Mathematics | JK to 8 | 4M+ |
 | [Bolts](#bolts) | Mathematics | JK to 8 | 273k+ |
 | [Cannon & Hoop](#cannon--hoop) | Mathematics | JK to 8 | 447k+ |
@@ -29,7 +30,9 @@
 | [Word search](#word-search) | Language | JK to 8 | 8M+ |
 | [Bot Router](#bot-router) | Coding | JK to 8 | 72M+ |
 | [Laser Mirror](#laser-mirror) | Seeing shapes | JK to 8 | 107k+ |
+| [Make Way](#make-way) | Seeing shapes | JK to 8 | 359k+ |
 | [Matrix Lock](#matrix-lock) | Seeing shapes | JK to 8 | 56k+ |
+| [Spot the Difference](#spot-the-difference) | Seeing shapes | JK to 8 | 72M+ |
 | [Tangram](#tangram) | Seeing shapes | JK to 8 | 75k+ |
 | [Circuit Builder](#circuit-builder) | Science | JK to 8 | 72M+ |
 | [Food Chain](#food-chain) | Science | JK to 8 | 322 |
@@ -54,6 +57,21 @@ The seeds of a child count up for each game, and lists such as words, sentences 
 - Every built-in game can be downloaded, changed and uploaded again to replace the original ([Custom games](custom-games.md#change-a-built-in-game)).
 
 ## Mathematics
+
+### Animal Sort
+
+Move animals from tube to tube until each kind has one of its own. Only those on top can move, onto their own kind or into an empty tube.
+
+![Animal Sort in grade 3](images/game-animal_sort.webp)
+
+- **By grade:** JK and SK sort three kinds, three and then four of each. There are four kinds to grade 3, five in grades 4 and 5, six in grades 6 and 7 and seven in grade 8. From grade 3 several mixes are tried and the one is taken in which it is easiest to get stuck without a plan.
+- **What it draws from:** 10 animals. The tubes are mixed anew for every round, and only mixes that can be sorted are used.
+- **Fixed by the seed:** the animals and how the tubes are filled. Any way to sort them is right, and moves can be undone.
+- **Different questions:** 720k+ in all grades together.
+
+| JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 124 | 5k+ | 8k+ | 718k+ | 720k+ | 720k+ | 720k+ | 720k+ | 720k+ | 720k+ |
 
 ### Arithmetic
 
@@ -406,6 +424,21 @@ Complete a pattern on the other side of a laser mirror.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 84 | 154 | 154 | 18k+ | 18k+ | 43k+ | 42k+ | 43k+ | 51k+ | 50k+ |
 
+### Make Way
+
+Slide cars and trucks out of the way until the fire truck, or another one in a hurry, can drive out.
+
+![Make Way in grade 3](images/game-make_way.webp)
+
+- **By grade:** Two moves are enough in JK, on a road of 5 by 5 squares with three others on it. The road grows to 6 by 6 in grade 2, and the fewest moves go from 4 there to 8 in grade 4 and about 10 to 18 in grades 7 and 8, so the child has to plan ahead.
+- **What it draws from:** No list: the road is filled anew for every round, and the computer works out the shortest way to be sure that there is one.
+- **Fixed by the seed:** the road and everything on it. Any way out is right, however many moves it takes; the fewest are shown as “Best”.
+- **Different questions:** 359k+ in all grades together.
+
+| JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 5k+ | 12k+ | 39k+ | 80k+ | 80k+ | 80k+ | 80k+ | 80k+ | 80k+ | 80k+ |
+
 ### Matrix Lock
 
 Turn and flip a pattern until it fits the lock.
@@ -420,6 +453,21 @@ Turn and flip a pattern until it fits the lock.
 | JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 188 | 188 | 188 | 729 | 730 | 680 | 680 | 680 | 51k+ | 51k+ |
+
+### Spot the Difference
+
+Find everything that isn’t the same in two pictures. Each difference is named when it is found, and wrong taps cost hearts.
+
+![Spot the Difference in grade 3](images/game-spot_difference.webp)
+
+- **By grade:** JK and SK look for three big differences, such as a missing cat or another colour. The pictures get fuller and the differences smaller up to eight in grade 8: one petal more, a turned clock hand, something that faces the other way, or has moved a little. Signs show what the grade learns, from single digits to decimals (5), fractions (6), numbers below zero (7) and powers (8). From grade 6 the second picture is a mirror image, and in grade 8 it is upside down or turned halfway round.
+- **What it draws from:** 6 scenes, 38 things to put in them and 9 kinds of differences. The pictures are drawn anew for every round.
+- **Fixed by the seed:** both pictures, the differences, and how the second picture is turned.
+- **Different questions:** 72M+ in all grades together.
+
+| JK | SK | Grade 1 | Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Grade 7 | Grade 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 174k+ | 426k+ | 5M+ | 72M+ | 23M+ | 72M+ | 72M+ | 72M+ | 72M+ | 72M+ |
 
 ### Tangram
 

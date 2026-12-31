@@ -15,14 +15,17 @@ const WIDTH = 400, HEIGHT = 300;
  * `open` is the round before it is played. `css` moves in on the part that matters.
  */
 const LOOKS = {
+  animal_sort: { grade: 'G1', open: true, css: '.below { display: none !important }' },
   arithmetic: { css: '.stage { transform: scale(1.15) }' },
   cannon: { css: '.stage { transform: scale(1.12) }' },
   food_chain: { css: '.stage { transform: translateY(12%) }' },
   lab: { grade: 'SK', seed: '3' },
+  make_way: { grade: 'G2', open: true, css: '.below { display: none !important }' },
   measurement: { grade: 'G1', seed: '3' },
   missing_number: { grade: 'G1', css: '.stage { transform: scale(1.05) }' },
   patterns: { grade: 'JK', css: '.stage { transform: scale(1.2) }' },
   sentences: { css: '.stage { transform: scale(1.05) }' },
+  spot_difference: { grade: 'G1', open: true, seed: '4', css: '.tally { display: none !important }' },
   tangram: { grade: 'SK', open: true },
   spelling: { css: '.stage { transform: scale(0.86) }' },
   timing: { css: '.stage { transform: scale(1.45); transform-origin: 97% 92% }' },

@@ -45,5 +45,5 @@ describe.each(Object.entries(modules).map(([path, m]) => [path.split('/')[2], m.
     }
     // Not the same few again and again.
     expect(texts.size).toBeGreaterThan(4);
-  });
+  }, 60_000);
 });

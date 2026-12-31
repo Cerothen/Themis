@@ -230,3 +230,18 @@ h1.long { font-size: clamp(16px, 3vmin, 24px); font-weight: 500; }
 .switch.said { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold); }
 .equation.icons { font-size: clamp(20px, 7.4vw, 56px); white-space: nowrap; }
 @media (max-height: 420px) and (min-aspect-ratio: 23/20) { .ribbons .hole { min-height: 42px; } }
+/* What is found, and the hearts left. */
+.tally { margin: 0 0 4px; flex: none; min-height: 1.3em; text-align: center; font-weight: 600; }
+.tally b { color: var(--line); padding: 0 1px; }
+.tally .full { color: var(--gold); }
+.tally .lives { margin-left: 18px; }
+.tally .lives .full { color: #ff7b8f; }
+.tally.words { margin: 4px 0 0; }
+/* Vehicles and animals glide to their place, but follow the finger at once. */
+.glide { transition: transform .22s ease-out; }
+.glide.held { transition: none; }
+.glide.away { transition: transform .8s ease-in; }
+.below { flex: none; margin-top: 4px; }
+.below .count { margin: 0 10px; }
+@media (max-width: 420px) { .below { flex-wrap: nowrap; } .below .btn { padding: 4px 10px; font-size: 16px; } .below .count { font-size: 15px; text-align: center; } }
+@media (max-height: 420px) and (min-aspect-ratio: 23/20) { .tally.words:empty { display: none; } .tally { margin: 0; font-size: 15px; } }

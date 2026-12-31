@@ -198,8 +198,8 @@ func TestNotifyAndGames(t *testing.T) {
 		}
 		keys[g.Key] = true
 	}
-	if len(sp.Games) != 29 {
-		t.Errorf("expected 29 built-in games, have %d", len(sp.Games))
+	if len(sp.Games) != 32 {
+		t.Errorf("expected 32 built-in games, have %d", len(sp.Games))
 	}
 }
 

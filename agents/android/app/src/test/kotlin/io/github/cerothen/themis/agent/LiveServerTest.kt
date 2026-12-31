@@ -104,7 +104,7 @@ class LiveServerTest {
         app.client.checkin(status)
         app.store.received = app.client.bundle()
         val stored = app.store.rules!!
-        assertEquals(29, stored.customGames.size)
+        assertEquals(32, stored.customGames.size)
         Avatars.sync(app, app.client, stored)
         assertEquals(emptyList<String>(), stored.customGames.filter { Avatars.bitmap(app, it) == null }.map { it.gameId })
     }

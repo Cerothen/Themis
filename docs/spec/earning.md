@@ -56,7 +56,7 @@ Games are drawn at random by weight, never the same one twice in a row when ther
 
 ## Built-in games
 
-Built-in games are ordinary game packages (3.0, [game-packages.md](game-packages.md)) made from `games/` and carried inside the server. They use only what an uploaded game can use, so the same package runs in the app, under **Try** and in a replay, and later agents need a web view instead of 29 games of their own. All of them are ES2018, so every device has games: `tsconfig.json` knows no newer library function, `kit/old.ts` adds the three they use, and the build gives every CSS `clamp()` a fixed size for older browsers.
+Built-in games are ordinary game packages (3.0, [game-packages.md](game-packages.md)) made from `games/` and carried inside the server. They use only what an uploaded game can use, so the same package runs in the app, under **Try** and in a replay, and later agents need a web view instead of 32 games of their own. All of them are ES2018, so every device has games: `tsconfig.json` knows no newer library function, `kit/old.ts` adds the three they use, and the build gives every CSS `clamp()` a fixed size for older browsers.
 
 | Where | What |
 | --- | --- |

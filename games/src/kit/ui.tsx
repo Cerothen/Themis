@@ -23,6 +23,13 @@ export function Svg({ w, h, children, label, ...rest }: { w: number; h: number; 
   return <svg class="fill" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label} {...rest}>{children}</svg>;
 }
 
+/** Whether the screen is so wide that things go side by side; follows when the device is turned. */
+export function useWide() {
+  const now = () => innerWidth > innerHeight * 1.15, [wide, setWide] = useState(now);
+  useEffect(() => { const on = () => setWide(now()); addEventListener('resize', on); return () => removeEventListener('resize', on); }, []);
+  return wide;
+}
+
 /** Where a pointer is, in the units of the drawing it is on. */
 export function pointIn(svg: SVGSVGElement, e: { clientX: number; clientY: number }) {
   const m = svg.getScreenCTM();
