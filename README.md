@@ -66,3 +66,7 @@ More in [Privacy and security](docs/guide/privacy-and-security.md) and the [secu
 ## License
 
 [Apache License 2.0](LICENSE)
+
+## Contributors
+
+[@claude](https://github.com/claude)
